@@ -16,7 +16,7 @@ services:
       - "8888:80"
       - "8989:8989"
     volumes:
-      - friction-data:/var/www/html/database
+      - friction-data:/friction
     environment:
       - APP_NAME=Friction
       - APP_URL=http://your-ip-or-domain:8888
@@ -46,7 +46,7 @@ When setting up a Custom App in TrueNAS (or any other container manager), use th
 
 ### Storage (Volumes)
 Map a persistent volume to:
-- **Mount Path:** `/var/www/html/database`
+- **Mount Path:** `/friction`
 - This ensures your games, categories, and players are saved when the container restarts.
 
 ## First Run

@@ -21,7 +21,7 @@ RUN apk add --no-cache sqlite-dev && docker-php-ext-install pdo_sqlite
 # Install Composer
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
-WORKDIR /var/www/html
+WORKDIR /app-staging
 
 # ---------- Build stage ----------
 FROM base AS build
@@ -47,10 +47,10 @@ RUN npm run build
 FROM base AS production
 
 # Copy application from build stage
-COPY --from=build /var/www/html /var/www/html
+COPY --from=build /app-staging /app-staging
 
 # Remove dev files
-RUN rm -rf node_modules tests .env.example
+RUN rm -rf /app-staging/node_modules /app-staging/tests
 
 # Copy configuration files
 COPY docker/nginx.conf /etc/nginx/http.d/default.conf
@@ -60,20 +60,24 @@ COPY docker/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
 # Create required directories and set permissions
-RUN mkdir -p /var/www/html/storage/logs \
-    /var/www/html/storage/framework/sessions \
-    /var/www/html/storage/framework/views \
-    /var/www/html/storage/framework/cache \
-    /var/www/html/bootstrap/cache \
+RUN mkdir -p /app-staging/storage/logs \
+    /app-staging/storage/framework/sessions \
+    /app-staging/storage/framework/views \
+    /app-staging/storage/framework/cache \
+    /app-staging/bootstrap/cache \
+    /app-staging/database \
     /var/run/nginx \
-    && chown -R www-data:www-data /var/www/html \
-    && chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache /var/www/html/database
+    && chown -R www-data:www-data /app-staging \
+    && chmod -R 775 /app-staging/storage /app-staging/bootstrap/cache /app-staging/database
 
 # Ensure SQLite database exists
-RUN touch /var/www/html/database/database.sqlite \
-    && chown www-data:www-data /var/www/html/database/database.sqlite \
-    && chmod 666 /var/www/html/database/database.sqlite
+RUN touch /app-staging/database/database.sqlite \
+    && chown www-data:www-data /app-staging/database/database.sqlite \
+    && chmod 666 /app-staging/database/database.sqlite
+
+WORKDIR /friction
 
 EXPOSE 80 8989
 
 ENTRYPOINT ["/entrypoint.sh"]
+CMD ["/usr/bin/supervisord", "-c", "/etc/supervisord.conf"]
