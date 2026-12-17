@@ -90,7 +90,7 @@ class PlayerJoinController extends Controller
         session(['player_token' => $sessionToken, 'player_id' => $player->id]);
 
         // Broadcast player joined
-        event(new PlayerJoinedGame($game, $player));
+        safe_broadcast(new PlayerJoinedGame($game, $player));
 
         return redirect()->route('player.play', ['game' => $game->id]);
     }
@@ -115,7 +115,7 @@ class PlayerJoinController extends Controller
         );
 
         session(['player_token' => $sessionToken, 'player_id' => $player->id]);
-        event(new PlayerJoinedGame($game, $player));
+        safe_broadcast(new PlayerJoinedGame($game, $player));
 
         return redirect()->route('player.play', ['game' => $game->id]);
     }
@@ -141,7 +141,7 @@ class PlayerJoinController extends Controller
             );
 
             session(['player_token' => $sessionToken, 'player_id' => $existingPlayer->id]);
-            event(new PlayerJoinedGame($game, $existingPlayer));
+            safe_broadcast(new PlayerJoinedGame($game, $existingPlayer));
 
             return redirect()->route('player.play', ['game' => $game->id]);
         }
@@ -168,7 +168,7 @@ class PlayerJoinController extends Controller
         $sessionToken = $this->connectionService->createSession($player, $game, $request->userAgent());
 
         session(['player_token' => $sessionToken, 'player_id' => $player->id]);
-        event(new PlayerJoinedGame($game, $player));
+        safe_broadcast(new PlayerJoinedGame($game, $player));
 
         return redirect()->route('player.play', ['game' => $game->id]);
     }
@@ -209,7 +209,7 @@ class PlayerJoinController extends Controller
                 $game = $session->game;
 
                 if ($player && $game) {
-                    event(new PlayerLeftGame($game, $player));
+                    safe_broadcast(new PlayerLeftGame($game, $player));
                 }
             }
         }

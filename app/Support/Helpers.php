@@ -14,3 +14,20 @@ if (!function_exists('getContrastColor')) {
         return ($yiq >= 128) ? 'black' : 'white';
     }
 }
+
+if (!function_exists('safe_broadcast')) {
+    /**
+     * Dispatch a broadcast event without letting a WebSocket server outage crash the request.
+     */
+    function safe_broadcast(object $event): void
+    {
+        try {
+            event($event);
+        } catch (\Illuminate\Broadcasting\BroadcastException $e) {
+            \Illuminate\Support\Facades\Log::warning('Broadcast failed; continuing with polling fallback.', [
+                'event' => $event::class,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+}

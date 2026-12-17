@@ -23,6 +23,7 @@
     </style>
 
     <!-- Styles & Scripts -->
+    <x-reverb-config />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     <!-- SortableJS for drag-and-drop -->

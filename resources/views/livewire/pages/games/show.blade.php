@@ -812,29 +812,36 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                 }
             };
 
-            if (window.Echo) {
-                window.Echo.channel('game.' + gameId)
-                    .listen('.player.joined', function(e) {
-                        var component = Livewire.all()[0];
-                        if (component && component.$wire) {
-                            component.$wire.$refresh().then(function() {
-                                if (component.$wire.broadcastLobbyState) {
-                                    component.$wire.broadcastLobbyState();
-                                }
-                            });
-                        }
-                    })
-                    .listen('.player.left', function(e) {
-                        var component = Livewire.all()[0];
-                        if (component && component.$wire) {
-                            component.$wire.$refresh().then(function() {
-                                if (component.$wire.broadcastLobbyState) {
-                                    component.$wire.broadcastLobbyState();
-                                }
-                            });
-                        }
-                    });
+            var echoAttempts = 0;
+            function attachLobbyEcho() {
+                if (window.Echo) {
+                    window.Echo.channel('game.' + gameId)
+                        .listen('.player.joined', function(e) {
+                            var component = Livewire.all()[0];
+                            if (component && component.$wire) {
+                                component.$wire.$refresh().then(function() {
+                                    if (component.$wire.broadcastLobbyState) {
+                                        component.$wire.broadcastLobbyState();
+                                    }
+                                });
+                            }
+                        })
+                        .listen('.player.left', function(e) {
+                            var component = Livewire.all()[0];
+                            if (component && component.$wire) {
+                                component.$wire.$refresh().then(function() {
+                                    if (component.$wire.broadcastLobbyState) {
+                                        component.$wire.broadcastLobbyState();
+                                    }
+                                });
+                            }
+                        });
+                } else if (echoAttempts < 50) {
+                    echoAttempts++;
+                    setTimeout(attachLobbyEcho, 100);
+                }
             }
+            attachLobbyEcho();
         });
     </script>
 </div>

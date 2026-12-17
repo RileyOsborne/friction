@@ -32,17 +32,19 @@ return [
 
         'reverb' => [
             'driver' => 'reverb',
-            'key' => env('REVERB_APP_KEY'),
-            'secret' => env('REVERB_APP_SECRET'),
-            'app_id' => env('REVERB_APP_ID'),
+            'key' => env('REVERB_APP_KEY', 'friction-app-key'),
+            'secret' => env('REVERB_APP_SECRET', 'friction-app-secret'),
+            'app_id' => env('REVERB_APP_ID', 'friction'),
             'options' => [
-                'host' => env('REVERB_HOST'),
-                'port' => env('REVERB_PORT', 443),
-                'scheme' => env('REVERB_SCHEME', 'https'),
-                'useTLS' => env('REVERB_SCHEME', 'https') === 'https',
+                'host' => env('REVERB_INTERNAL_HOST', '127.0.0.1'),
+                'port' => (int) env('REVERB_SERVER_PORT', 8989),
+                'scheme' => env('REVERB_INTERNAL_SCHEME', 'http'),
+                'useTLS' => env('REVERB_INTERNAL_SCHEME', 'http') === 'https',
             ],
             'client_options' => [
-                // Guzzle client options: https://docs.guzzlephp.org/en/stable/request-options.html
+                // Keep internal Reverb calls fast so a restarting daemon cannot stall gameplay
+                'connect_timeout' => 2,
+                'timeout' => 3,
             ],
         ],
 

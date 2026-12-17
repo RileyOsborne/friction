@@ -30,7 +30,7 @@ return [
 
         'reverb' => [
             'host' => env('REVERB_SERVER_HOST', '0.0.0.0'),
-            'port' => env('REVERB_SERVER_PORT', 8080),
+            'port' => (int) env('REVERB_SERVER_PORT', 8989),
             'path' => env('REVERB_SERVER_PATH', ''),
             'hostname' => env('REVERB_HOST'),
             'options' => [
@@ -73,14 +73,14 @@ return [
 
         'apps' => [
             [
-                'key' => env('REVERB_APP_KEY'),
-                'secret' => env('REVERB_APP_SECRET'),
-                'app_id' => env('REVERB_APP_ID'),
+                'key' => env('REVERB_APP_KEY', 'friction-app-key'),
+                'secret' => env('REVERB_APP_SECRET', 'friction-app-secret'),
+                'app_id' => env('REVERB_APP_ID', 'friction'),
                 'options' => [
-                    'host' => env('REVERB_HOST'),
-                    'port' => env('REVERB_PORT', 443),
-                    'scheme' => env('REVERB_SCHEME', 'https'),
-                    'useTLS' => env('REVERB_SCHEME', 'https') === 'https',
+                    'host' => env('REVERB_INTERNAL_HOST', '127.0.0.1'),
+                    'port' => (int) env('REVERB_SERVER_PORT', 8989),
+                    'scheme' => env('REVERB_INTERNAL_SCHEME', 'http'),
+                    'useTLS' => env('REVERB_INTERNAL_SCHEME', 'http') === 'https',
                 ],
                 'allowed_origins' => ['*'],
                 'ping_interval' => env('REVERB_APP_PING_INTERVAL', 60),
@@ -91,6 +91,23 @@ return [
             ],
         ],
 
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Browser Client Overrides
+    |--------------------------------------------------------------------------
+    |
+    | By default, browsers auto-detect host, port, and ws/wss scheme from
+    | window.location so WebSockets proxy cleanly through the same HTTP port.
+    | Set these only when Reverb is exposed on a separate host/port (e.g. local dev).
+    |
+    */
+
+    'client' => [
+        'host' => env('REVERB_CLIENT_HOST'),
+        'port' => env('REVERB_CLIENT_PORT') ? (int) env('REVERB_CLIENT_PORT') : null,
+        'scheme' => env('REVERB_CLIENT_SCHEME'),
     ],
 
 ];

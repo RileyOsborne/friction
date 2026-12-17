@@ -21,10 +21,9 @@ echo "Detected Local IP: $LOCAL_IP"
 echo "Starting Friction at http://$LOCAL_IP:8888"
 
 # Start services concurrently with the detected IP
-# We override the environment variables for this process only
+# Browsers connect directly to Reverb on port 8989 in local dev (no Nginx proxy)
 export APP_URL="http://$LOCAL_IP:8888"
-export REVERB_HOST="$LOCAL_IP"
-export VITE_REVERB_HOST="$LOCAL_IP"
+export REVERB_CLIENT_PORT="8989"
 export VITE_HMR_HOST="$LOCAL_IP"
 
 npx concurrently -c "#93c5fd,#c4b5fd,#fb7185,#fdba74,#86efac" \

@@ -19,6 +19,7 @@
     <link href="https://fonts.bunny.net/css?family=saira-stencil-one:400&display=swap" rel="stylesheet" />
 
     <!-- Styles & Scripts -->
+    <x-reverb-config />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     <style>

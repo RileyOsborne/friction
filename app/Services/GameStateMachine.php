@@ -419,7 +419,7 @@ class GameStateMachine
         $state = $this->buildState();
 
         // Broadcast to player devices via Reverb/WebSocket
-        event(new GameStateUpdated($this->game, $state));
+        safe_broadcast(new GameStateUpdated($this->game, $state));
 
         return $state;
     }

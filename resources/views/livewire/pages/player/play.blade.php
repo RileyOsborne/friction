@@ -197,7 +197,7 @@ new #[Layout('components.layouts.player')] class extends Component {
             );
 
             // Broadcast the answer submission to GM
-            event(new PlayerAnswerSubmitted(
+            safe_broadcast(new PlayerAnswerSubmitted(
                 $this->game,
                 $this->player,
                 $answerToSubmit,

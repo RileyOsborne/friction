@@ -55,7 +55,7 @@ new #[Layout('components.layouts.app')] #[Title('Games')] class extends Componen
         }
 
         // Broadcast deletion event before deleting so connected clients can react
-        event(new GameDeleted($game->id));
+        safe_broadcast(new GameDeleted($game->id));
 
         $game->delete();
         $this->cancelDelete();

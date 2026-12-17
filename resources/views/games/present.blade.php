@@ -29,7 +29,7 @@
                 </span>
             </div>
             <div class="bg-slate-800/40 backdrop-blur-md border border-white/5 rounded-2xl px-6 py-3 flex items-center gap-4 shadow-2xl">
-                <span class="text-slate-500 font-black uppercase tracking-widest text-sm">Join at {{ request()->getHost() }}</span>
+                <span class="text-slate-500 font-black uppercase tracking-widest text-sm">Join at {{ request()->getHttpHost() }}</span>
                 <span class="w-px h-4 bg-white/10"></span>
                 <span class="text-white font-mono font-black text-2xl tracking-widest" id="persistent-join-code">{{ $game->join_code }}</span>
             </div>
@@ -961,18 +961,31 @@
                 handleStateUpdate(event.data);
             };
 
-            // Listen for game deletion via WebSocket (Echo/Reverb)
-            // Retry until Echo is available (it loads asynchronously)
+            // Listen for game updates and deletion via WebSocket (Echo/Reverb)
+            // Retry briefly until Echo is available (it loads asynchronously as an ES module)
+            let echoInitAttempts = 0;
             function setupEchoListener() {
                 if (window.Echo) {
                     window.Echo.channel('game.' + gameId)
+                        .listen('.state.updated', function(data) {
+                            console.log('[Present] State update received via Echo:', data);
+                            if (data && data.gameStatus === 'playing' && !isGameActive) {
+                                isGameActive = true;
+                                if (pollingInterval) {
+                                    clearInterval(pollingInterval);
+                                    pollingInterval = null;
+                                }
+                            }
+                            handleStateUpdate(data);
+                        })
                         .listen('.game.deleted', function(data) {
                             console.log('[Present] Game deleted event received:', data);
                             showGameNotFound();
                         });
-                    console.log('[Present] Echo listener initialized for game deletion');
-                } else {
-                    // Echo not ready yet, retry in 100ms
+                    console.log('[Present] Echo listener initialized for state updates and game deletion');
+                } else if (echoInitAttempts < 50) {
+                    // Echo not ready yet, retry in 100ms (up to 5s)
+                    echoInitAttempts++;
                     setTimeout(setupEchoListener, 100);
                 }
             }

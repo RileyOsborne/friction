@@ -41,8 +41,8 @@ COPY . .
 # Complete composer setup
 RUN composer dump-autoload --optimize
 
-# Build frontend assets
-RUN npm run build
+# Build frontend assets (ensure no dev Vite hot file is shipped)
+RUN rm -f /app-staging/public/hot && npm run build
 
 # ---------- Production stage ----------
 FROM base AS production
@@ -78,7 +78,7 @@ RUN touch /app-staging/database/database.sqlite \
 
 WORKDIR /friction
 
-EXPOSE 80 8989
+EXPOSE 80
 
 ENTRYPOINT ["/entrypoint.sh"]
 CMD ["/usr/bin/supervisord", "-c", "/etc/supervisord.conf"]

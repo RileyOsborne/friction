@@ -179,7 +179,7 @@ class PlayerConnectionService
             $game = $session->game;
 
             if ($player && $game) {
-                event(new PlayerJoinedGame($game, $player));
+                safe_broadcast(new PlayerJoinedGame($game, $player));
             }
         }
     }
