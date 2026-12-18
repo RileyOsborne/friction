@@ -157,10 +157,10 @@ new #[Layout('components.layouts.player')] class extends Component {
 
             if ($existingAnswer) {
                 $this->hasSubmitted = true;
-                // Prefer the matched answer display text, then raw input
-                $this->submittedAnswer = $existingAnswer->answer?->display_text 
-                    ?? $existingAnswer->answer?->text 
-                    ?? $existingAnswer->input_text;
+                // Always display the player's exact raw entry so canonical list text never leaks a match
+                $this->submittedAnswer = $existingAnswer->input_text
+                    ?? $existingAnswer->answer?->display_text
+                    ?? $existingAnswer->answer?->text;
                 
                 $this->activeRoundId = $currentRound->id;
             } else {

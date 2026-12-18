@@ -400,6 +400,40 @@ class GameStateMachine
     }
 
     /**
+     * Override which list answer a player's submitted raw text maps to,
+     * without changing the player's raw input_text shown on TV/phones.
+     */
+    public function overridePlayerAnswerMatch(string $playerId, ?string $answerId): void
+    {
+        $round = $this->getCurrentRound();
+        if (!$round) return;
+
+        $playerAnswer = \App\Models\PlayerAnswer::where('round_id', $round->id)
+            ->where('player_id', $playerId)
+            ->first();
+
+        if (!$playerAnswer) return;
+
+        $answer = ($answerId !== null && $answerId !== '')
+            ? $round->category->answers->firstWhere('id', $answerId)
+            : null;
+
+        $points = $answer?->points ?? $this->game->not_on_list_penalty;
+        if ($playerAnswer->was_doubled) {
+            $points *= $this->game->double_multiplier;
+        }
+
+        $playerAnswer->update([
+            'answer_id' => $answer?->id,
+            'points_awarded' => (int) $points,
+        ]);
+
+        $this->game->refresh();
+        $this->scorer->recalculateScores($this->game);
+        $this->refresh();
+    }
+
+    /**
      * Build the current state array for broadcasting.
      */
     public function buildState(): array

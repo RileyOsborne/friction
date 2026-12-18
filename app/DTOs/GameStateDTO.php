@@ -79,7 +79,6 @@ class GameStateDTO
                     'playerName' => $pa->player->name,
                     'playerColor' => $pa->player->color,
                     'answerText' => $pa->input_text ?? ($pa->answer->text ?? 'Not on list'),
-                    'isOnList' => $pa->answer_id !== null,
                 ];
             }
         }

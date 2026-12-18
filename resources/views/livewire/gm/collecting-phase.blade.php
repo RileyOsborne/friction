@@ -4,6 +4,7 @@ use App\Models\Game;
 use App\Models\Round;
 use App\Models\Player;
 use App\Services\GameStateMachine;
+use Livewire\Attributes\On;
 use Livewire\Volt\Component;
 
 new class extends Component {
@@ -18,20 +19,33 @@ new class extends Component {
         $this->loadPlayerState();
     }
 
-    public function loadPlayerState(): void
+    #[On('echo:game.{game.id},player.answer.submitted')]
+    #[On('player-answer-updated')]
+    public function syncSubmittedAnswers(): void
     {
-        $this->currentRound->load(['playerAnswers.player', 'category.answers']);
-        
+        $this->loadPlayerState(onlyMissing: false);
+    }
+
+    public function loadPlayerState(bool $onlyMissing = false): void
+    {
+        $this->currentRound->load(['playerAnswers.player', 'playerAnswers.answer', 'category.answers']);
+
         foreach ($this->game->players->filter(fn($p) => $p->isActive()) as $player) {
             $existing = $this->currentRound->playerAnswers->where('player_id', $player->id)->first();
             if ($existing) {
-                $this->playerAnswers[$player->id] = $existing->answer?->display_text 
-                    ?? $existing->answer?->text 
-                    ?? $existing->input_text;
+                // Always keep raw input_text so canonical list wording never leaks to TV or phones
+                if (!$onlyMissing || empty($this->playerAnswers[$player->id])) {
+                    $this->playerAnswers[$player->id] = $existing->input_text ?? '';
+                }
+                $this->playerDoubles[$player->id] = (bool) $existing->was_doubled;
             } else {
-                $this->playerAnswers[$player->id] = '';
+                if (!$onlyMissing || !array_key_exists($player->id, $this->playerAnswers)) {
+                    $this->playerAnswers[$player->id] = '';
+                }
+                if (!$onlyMissing || !array_key_exists($player->id, $this->playerDoubles)) {
+                    $this->playerDoubles[$player->id] = false;
+                }
             }
-            $this->playerDoubles[$player->id] = $existing?->was_doubled ?? false;
         }
     }
 
@@ -51,6 +65,18 @@ new class extends Component {
         $this->dispatch('player-answer-updated');
     }
 
+    public function overrideAnswerMatch(string $playerId, string $answerId): void
+    {
+        $stateMachine = new GameStateMachine($this->game);
+        $stateMachine->overridePlayerAnswerMatch(
+            $playerId,
+            $answerId !== '' ? $answerId : null
+        );
+
+        $this->loadPlayerState();
+        $this->dispatch('player-answer-updated');
+    }
+
     public function startRevealing(): void
     {
         if (!$this->allAnswersCollected()) return;
@@ -64,6 +90,7 @@ new class extends Component {
 
     public function allAnswersCollected(): bool
     {
+        $this->currentRound->load('playerAnswers');
         $activePlayers = $this->game->players->filter(fn($p) => $p->isActive());
         foreach ($activePlayers as $player) {
             $hasAnswer = $this->currentRound->playerAnswers->where('player_id', $player->id)->isNotEmpty();
@@ -81,13 +108,22 @@ new class extends Component {
 
     public function with(): array
     {
+        $this->currentRound->load(['playerAnswers.player', 'playerAnswers.answer', 'category.answers']);
         $answers = $this->currentRound->category->answers->sortBy('position');
-        
+
         $playerAnswerMap = [];
         foreach ($this->currentRound->playerAnswers as $pa) {
+            if (empty($this->playerAnswers[$pa->player_id])) {
+                $this->playerAnswers[$pa->player_id] = $pa->input_text ?? '';
+            }
             $playerAnswerMap[$pa->player_id] = [
-                'answer_text' => $pa->answer?->display_text ?? $pa->answer?->text ?? $pa->input_text,
+                'raw_text' => $pa->input_text ?? '',
+                'answer_id' => $pa->answer_id,
+                'answer' => $pa->answer,
                 'is_on_list' => $pa->answer_id !== null,
+                'is_friction' => (bool) ($pa->answer?->is_friction ?? false),
+                'points' => $pa->points_awarded,
+                'was_doubled' => (bool) $pa->was_doubled,
             ];
         }
 
@@ -146,50 +182,34 @@ new class extends Component {
                         @endif
                     </div>
                     @if($existingAnswer)
-                        <span class="fx-tabular text-[10px] font-bold uppercase {{ $existingAnswer['is_on_list'] ? 'text-safe' : 'text-friction' }}">
-                            {{ $existingAnswer['is_on_list'] ? 'On List' : 'Off List' }}
-                        </span>
+                        @if($existingAnswer['is_on_list'])
+                            <span class="fx-tabular text-[10px] font-bold uppercase {{ $existingAnswer['is_friction'] ? 'text-friction' : 'text-safe' }}">
+                                #{{ $existingAnswer['answer']->position }} · {{ $existingAnswer['points'] > 0 ? '+' : '' }}{{ $existingAnswer['points'] }}@if($existingAnswer['was_doubled']) (2×)@endif
+                            </span>
+                        @else
+                            <span class="fx-tabular text-[10px] font-bold uppercase text-slate-400">
+                                Off List · {{ $existingAnswer['points'] }}@if($existingAnswer['was_doubled']) (2×)@endif
+                            </span>
+                        @endif
                     @elseif($isCurrent)
                         <span class="fx-tabular text-[10px] font-bold uppercase text-signal">Active</span>
                     @endif
                 </div>
 
-                <div class="flex items-center gap-1.5" x-data="{ open: false }">
+                <!-- Raw Player Entry (shown as-is on TV and player phone) -->
+                <div class="flex items-center gap-1.5">
                     <div class="relative flex-1 min-w-0">
                         <input type="text"
                                wire:model="playerAnswers.{{ $player->id }}"
-                               @focus="open = true"
-                               @blur="setTimeout(() => open = false, 200)"
-                               @keydown.enter="open = false; $wire.submitPlayerAnswer('{{ $player->id }}')"
-                               placeholder="Enter answer..."
+                               @keydown.enter="$wire.submitPlayerAnswer('{{ $player->id }}')"
+                               placeholder="Raw answer..."
                                class="fx-input !py-1.5 !px-2.5 text-sm">
-
-                        <!-- Autocomplete -->
-                        <div x-show="open" x-cloak
-                             class="absolute z-50 w-full mt-1 bg-surface border border-white/15 rounded-md shadow-xl max-h-48 overflow-auto custom-scrollbar"
-                             x-data="{ input: '' }"
-                             x-effect="input = ($wire.playerAnswers['{{ $player->id }}'] || '').toLowerCase()">
-                            @foreach($answerOptions as $answer)
-                                <button type="button"
-                                        x-show="input.length > 0 && '{{ strtolower(addslashes($answer->display_text)) }}'.includes(input)"
-                                        @click="$wire.set('playerAnswers.{{ $player->id }}', '{{ addslashes($answer->display_text) }}'); open = false; $wire.submitPlayerAnswer('{{ $player->id }}')"
-                                        class="w-full text-left px-3 py-2 hover:bg-surface-elev transition border-b border-white/[0.06] last:border-0 flex justify-between items-center gap-2 cursor-pointer">
-                                    <div class="flex items-center gap-2 min-w-0">
-                                        <span class="fx-tabular text-[10px] font-bold text-slate-500">#{{ $answer->position }}</span>
-                                        <span class="text-xs font-semibold text-white truncate">{{ $answer->display_text }}</span>
-                                    </div>
-                                    <span class="fx-tabular text-[10px] font-bold {{ $answer->is_friction ? 'text-friction' : 'text-safe' }} shrink-0">
-                                        {{ $answer->points > 0 ? '+' : '' }}{{ $answer->points }}
-                                    </span>
-                                </button>
-                            @endforeach
-                        </div>
                     </div>
 
-                    @if($player->canUseDouble())
+                    @if($player->canUseDouble() || ($existingAnswer['was_doubled'] ?? false))
                         <button type="button"
                                 @click="$wire.set('playerDoubles.{{ $player->id }}', !$wire.playerDoubles['{{ $player->id }}'])"
-                                class="h-8 px-2 rounded-md fx-tabular text-xs font-bold border transition cursor-pointer {{ $playerDoubles[$player->id] ? 'bg-gold border-gold text-canvas' : 'bg-canvas border-white/15 text-slate-400 hover:text-white' }}">
+                                class="h-8 px-2 rounded-md fx-tabular text-xs font-bold border transition cursor-pointer {{ ($playerDoubles[$player->id] ?? false) ? 'bg-gold border-gold text-canvas' : 'bg-canvas border-white/15 text-slate-400 hover:text-white' }}">
                             2×
                         </button>
                     @endif
@@ -200,6 +220,24 @@ new class extends Component {
                         Set
                     </button>
                 </div>
+
+                <!-- Private GM Match Override (does not alter raw text shown on TV/phones) -->
+                @if($existingAnswer)
+                    <div class="mt-2 pt-2 border-t border-white/[0.08] flex items-center gap-2">
+                        <span class="fx-kicker !text-[9px] shrink-0">Match</span>
+                        <select wire:change="overrideAnswerMatch('{{ $player->id }}', $event.target.value)"
+                                class="fx-input !py-1 !px-2 text-xs flex-1 min-w-0 {{ $existingAnswer['is_on_list'] ? ($existingAnswer['is_friction'] ? 'border-friction/45 text-friction' : 'border-safe/40 text-safe') : 'text-slate-300' }}">
+                            <option value="" @selected($existingAnswer['answer_id'] === null)>
+                                Off List ({{ $game->not_on_list_penalty }} pts)
+                            </option>
+                            @foreach($answerOptions as $answer)
+                                <option value="{{ $answer->id }}" @selected($existingAnswer['answer_id'] === $answer->id)>
+                                    #{{ $answer->position }} {{ $answer->display_text }} ({{ $answer->points > 0 ? '+' : '' }}{{ $answer->points }}{{ $answer->is_friction ? ' · Friction' : '' }})
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
             </div>
         @endforeach
     </div>

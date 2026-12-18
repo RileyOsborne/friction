@@ -95,4 +95,54 @@ class PlayerViewTest extends TestCase
                    $event->answerText === 'Player Answer';
         });
     }
+
+    public function test_player_view_keeps_raw_input_even_when_fuzzy_matched()
+    {
+        Event::fake();
+
+        $this->game->update([
+            'status' => 'playing',
+            'current_round' => 1,
+            'player_count' => 1,
+        ]);
+
+        $this->player = Player::factory()->create(['game_id' => $this->game->id]);
+
+        $category = Category::factory()->create();
+        $answer = Answer::factory()->create([
+            'category_id' => $category->id,
+            'text' => 'United States of America',
+            'position' => 1,
+            'points' => 1,
+        ]);
+
+        Round::factory()->create([
+            'game_id' => $this->game->id,
+            'round_number' => 1,
+            'category_id' => $category->id,
+            'status' => RoundStatus::Collecting->value,
+        ]);
+
+        session(['player_token' => 'test-token', 'player_id' => $this->player->id]);
+
+        $this->mock(\App\Services\PlayerConnectionService::class, function ($mock) {
+            $mock->shouldReceive('heartbeat')->andReturn(null);
+            $mock->shouldReceive('isActive')->andReturn(true);
+            $mock->shouldReceive('getActivePlayers')->andReturn(collect());
+        });
+
+        $component = Volt::test('pages.player.play', ['game' => $this->game])
+            ->set('answerText', 'united states')
+            ->call('submitAnswer')
+            ->call('loadCurrentState');
+
+        $this->assertDatabaseHas('player_answers', [
+            'player_id' => $this->player->id,
+            'answer_id' => $answer->id,
+            'input_text' => 'united states',
+        ]);
+
+        // Player phone still shows their exact raw entry, NOT "United States of America"
+        $component->assertSet('submittedAnswer', 'united states');
+    }
 }

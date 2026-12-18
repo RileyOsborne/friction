@@ -146,4 +146,67 @@ class GameStateMachineTest extends TestCase
         $this->assertFalse($hasMore);
         $this->assertEquals(GameStatus::Completed->value, $game->refresh()->status);
     }
+
+    public function test_override_player_answer_match_preserves_raw_input_and_double()
+    {
+        $game = Game::factory()->create([
+            'current_round' => 1,
+            'status' => GameStatus::Playing->value,
+            'top_answers_count' => 10,
+            'not_on_list_penalty' => -3,
+            'double_multiplier' => 2,
+            'doubles_per_player' => 1,
+        ]);
+
+        $player = Player::factory()->create(['game_id' => $game->id, 'position' => 1]);
+        $category = Category::factory()->create();
+        $answer3 = Answer::factory()->create([
+            'category_id' => $category->id,
+            'text' => 'United States of America',
+            'position' => 3,
+            'points' => 3,
+            'is_friction' => false,
+        ]);
+
+        Round::factory()->create([
+            'game_id' => $game->id,
+            'round_number' => 1,
+            'category_id' => $category->id,
+            'status' => RoundStatus::Collecting->value,
+        ]);
+
+        $stateMachine = new GameStateMachine($game);
+
+        // Player enters an abbreviation that doesn't fuzzy-match, using their 2x double
+        $stateMachine->submitPlayerAnswer($player->id, 'US', useDouble: true);
+
+        $pa = PlayerAnswer::where('player_id', $player->id)->first();
+        $this->assertNull($pa->answer_id);
+        $this->assertEquals('US', $pa->input_text);
+        $this->assertTrue((bool) $pa->was_doubled);
+        $this->assertEquals(-6, $pa->points_awarded);
+
+        // GM overrides match to #3 without altering raw input_text
+        $stateMachine->overridePlayerAnswerMatch($player->id, $answer3->id);
+
+        $pa->refresh();
+        $this->assertEquals($answer3->id, $pa->answer_id);
+        $this->assertEquals('US', $pa->input_text);
+        $this->assertEquals(6, $pa->points_awarded);
+        $this->assertEquals(6, $player->refresh()->total_score);
+
+        // Broadcast payload keeps raw input_text and omits match-status leak
+        $state = $stateMachine->buildState();
+        $this->assertEquals('US', $state['collectedAnswers'][0]['answerText']);
+        $this->assertArrayNotHasKey('isOnList', $state['collectedAnswers'][0]);
+
+        // GM can also override back to Off List
+        $stateMachine->overridePlayerAnswerMatch($player->id, null);
+
+        $pa->refresh();
+        $this->assertNull($pa->answer_id);
+        $this->assertEquals('US', $pa->input_text);
+        $this->assertEquals(-6, $pa->points_awarded);
+        $this->assertEquals(-6, $player->refresh()->total_score);
+    }
 }

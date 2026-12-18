@@ -23,27 +23,12 @@ new class extends Component {
 
     public function correctAnswer(string $playerId, string $answerId): void
     {
-        $playerAnswer = PlayerAnswer::where('round_id', $this->currentRound->id)
-            ->where('player_id', $playerId)
-            ->first();
-
-        if (!$playerAnswer) return;
-
-        $newAnswer = $this->currentRound->category->answers->find($answerId);
-        if (!$newAnswer) return;
-
-        $newPoints = $newAnswer->points;
-        if ($playerAnswer->was_doubled) {
-            $newPoints *= $this->game->double_multiplier;
-        }
-
-        $playerAnswer->update([
-            'answer_id' => $newAnswer->id,
-            'points_awarded' => $newPoints,
-        ]);
-
         $stateMachine = new GameStateMachine($this->game);
-        $stateMachine->refresh();
+        $stateMachine->overridePlayerAnswerMatch(
+            $playerId,
+            $answerId !== '' ? $answerId : null
+        );
+
         $this->dispatch('state-updated');
     }
 
@@ -143,7 +128,7 @@ new class extends Component {
                         <div x-show="editing" x-cloak class="space-y-1.5">
                             <select @change="$wire.correctAnswer('{{ $player->id }}', $event.target.value); editing = false"
                                     class="fx-input !py-1 !px-2 text-xs">
-                                <option value="">Match to...</option>
+                                <option value="" {{ ($pa['answer']?->id ?? null) === null ? 'selected' : '' }}>Off List ({{ $game->not_on_list_penalty }} pts)</option>
                                 @foreach($answers as $answer)
                                     <option value="{{ $answer->id }}" {{ ($pa['answer']?->id ?? null) === $answer->id ? 'selected' : '' }}>
                                         #{{ $answer->position }} {{ $answer->display_text }}
