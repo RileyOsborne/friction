@@ -530,7 +530,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
     }
 }; ?>
 
-<div class="max-w-[105rem] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-5 sm:py-6 lg:min-h-[calc(100vh-3.5rem)] lg:flex lg:flex-col lg:justify-center" wire:poll.3s="refreshPlayerStatus">
+<div class="max-w-[105rem] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-3 sm:py-4 lg:min-h-[calc(100vh-3.5rem)] lg:flex lg:flex-col lg:justify-center" wire:poll.3s="refreshPlayerStatus">
     @php
         $assignedRoundsCount = collect(range(1, max($effectiveTotalRounds, 1)))
             ->filter(fn($idx) => !empty($roundCategories[$idx]))
@@ -548,9 +548,9 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
     @endphp
 
     <!-- Compact Page Header -->
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 mb-5 border-b border-white/10">
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 mb-3.5 border-b border-white/10">
         <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-2 mb-2">
+            <div class="flex flex-wrap items-center gap-2 mb-1.5">
                 <a href="{{ route('games.index') }}"
                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-elev border border-white/12 hover:border-white/30 text-[11px] fx-tabular font-bold uppercase tracking-wider text-slate-300 hover:text-white transition">
                     <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -600,7 +600,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-            <a href="{{ route('games.present', $game) }}" target="friction-presentation" class="fx-btn fx-btn-ghost">
+            <a href="{{ route('games.present', $game) }}" target="friction-presentation" class="fx-btn fx-btn-primary">
                 Present
             </a>
 
@@ -609,7 +609,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                     Start Game &rarr;
                 </button>
             @elseif($game->status === 'playing')
-                <a href="{{ route('games.control', $game) }}" class="fx-btn fx-btn-primary">
+                <a href="{{ route('games.control', $game) }}" class="fx-btn fx-btn-safe">
                     Resume Game &rarr;
                 </a>
             @else
@@ -877,7 +877,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
         </section>
 
         <!-- Column 3: Match Rules & Readiness -->
-        <section class="lg:col-span-3 fx-card p-4 sm:p-5 flex flex-col gap-4">
+        <section class="lg:col-span-3 fx-card p-4 flex flex-col gap-3">
             <div class="flex items-center justify-between">
                 <div>
                     <p class="fx-kicker">Match Rules</p>
@@ -891,7 +891,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
             </div>
 
             <!-- Featured Match Length Control (Rounds / Player) -->
-            <div class="rounded-lg bg-signal/[0.07] border border-signal/40 p-3.5 space-y-2.5">
+            <div class="rounded-lg bg-signal/[0.07] border border-signal/40 p-3 space-y-2">
                 <div class="flex items-center justify-between gap-3">
                     <div class="min-w-0">
                         <p class="fx-kicker text-signal">Game Length</p>
@@ -911,7 +911,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                                 aria-label="Increase Rounds per Player">+</button>
                     </div>
                 </div>
-                <div class="pt-2 border-t border-signal/20 flex items-center justify-between text-xs sm:text-sm">
+                <div class="pt-1.5 border-t border-signal/20 flex items-center justify-between text-xs sm:text-sm">
                     <span class="fx-tabular text-slate-300">
                         {{ $activePlayers->count() }} {{ \Illuminate\Support\Str::plural('player', $activePlayers->count()) }} &times; {{ $roundsPerPlayer }}
                     </span>
@@ -922,7 +922,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
             </div>
 
             <!-- Top Answers + Live Friction Split -->
-            <div class="fx-subcard p-3.5 space-y-2.5">
+            <div class="fx-subcard p-3 space-y-2">
                 <div class="flex items-center justify-between gap-3">
                     <span class="text-sm font-bold text-white leading-tight">Top Answers</span>
                     <div class="flex items-center gap-1.5 shrink-0">
@@ -939,7 +939,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                                 aria-label="Increase Top Answers">+</button>
                     </div>
                 </div>
-                <div class="pt-2 border-t border-white/10 flex items-center justify-between gap-2 fx-tabular text-xs font-semibold">
+                <div class="pt-1.5 border-t border-white/10 flex items-center justify-between gap-2 fx-tabular text-xs font-semibold">
                     <span class="text-safe whitespace-nowrap">#1–#{{ $topAnswersCount }} Safe</span>
                     <span class="text-friction whitespace-nowrap">#{{ $topAnswersCount + 1 }}–#{{ $maxAnswersPerCategory }} Friction</span>
                 </div>
@@ -954,9 +954,9 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                 ];
             @endphp
 
-            <div class="grid grid-cols-2 gap-2.5">
+            <div class="grid grid-cols-2 gap-2">
                 @foreach($scoringTiles as $tile)
-                    <div class="fx-subcard p-3 flex flex-col gap-2">
+                    <div class="fx-subcard p-2.5 flex flex-col gap-1.5">
                         <span class="text-xs font-semibold text-slate-300">{{ $tile['label'] }}</span>
                         <div class="flex items-center justify-between gap-1.5">
                             <button type="button"
@@ -976,13 +976,13 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
             </div>
 
             <!-- Customizable Turn Timers -->
-            <div class="pt-3 border-t border-white/10 space-y-2.5">
+            <div class="pt-2.5 border-t border-white/10 space-y-2">
                 <div>
                     <span class="fx-kicker block">Turn Timers</span>
                     <span class="fx-tabular text-xs text-slate-300 mt-0.5 block">0 = Off · Timeout {{ $notOnListPenalty }} pts</span>
                 </div>
-                <div class="grid grid-cols-2 gap-2.5">
-                    <div class="fx-subcard p-3 flex flex-col gap-2">
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="fx-subcard p-2.5 flex flex-col gap-1.5">
                         <span class="text-xs font-semibold text-slate-300">First Player</span>
                         <div class="flex items-center justify-between gap-1.5">
                             <button type="button"
@@ -998,7 +998,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                                     aria-label="Increase First Player Timer">+</button>
                         </div>
                     </div>
-                    <div class="fx-subcard p-3 flex flex-col gap-2">
+                    <div class="fx-subcard p-2.5 flex flex-col gap-1.5">
                         <span class="text-xs font-semibold text-slate-300">Next Players</span>
                         <div class="flex items-center justify-between gap-1.5">
                             <button type="button"
@@ -1018,10 +1018,10 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
             </div>
 
             <!-- Docked Match Readiness Checklist -->
-            <div class="mt-auto pt-4 border-t border-white/10 space-y-2.5">
+            <div class="mt-auto pt-2.5 border-t border-white/10 space-y-1.5">
                 <p class="fx-kicker">Launch Checklist</p>
-                <div class="space-y-2 text-xs">
-                    <div class="flex items-center justify-between gap-2 fx-subcard px-3 py-2">
+                <div class="space-y-1.5 text-xs">
+                    <div class="flex items-center justify-between gap-2 fx-subcard px-3 py-1.5">
                         <span class="flex items-center gap-2 {{ $activePlayers->count() > 0 ? 'text-white' : 'text-slate-400' }}">
                             <span class="w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold {{ $activePlayers->count() > 0 ? 'bg-safe/20 text-safe' : 'bg-surface border border-white/15 text-slate-500' }}">
                                 {{ $activePlayers->count() > 0 ? '✓' : '1' }}
@@ -1030,7 +1030,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                         </span>
                         <span class="fx-tabular font-bold {{ $activePlayers->count() > 0 ? 'text-safe' : 'text-slate-500' }}">{{ $activePlayers->count() }}</span>
                     </div>
-                    <div class="flex items-center justify-between gap-2 fx-subcard px-3 py-2">
+                    <div class="flex items-center justify-between gap-2 fx-subcard px-3 py-1.5">
                         <span class="flex items-center gap-2 {{ $effectiveTotalRounds > 0 && $assignedRoundsCount >= $effectiveTotalRounds ? 'text-white' : 'text-slate-400' }}">
                             <span class="w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold {{ $effectiveTotalRounds > 0 && $assignedRoundsCount >= $effectiveTotalRounds ? 'bg-safe/20 text-safe' : 'bg-surface border border-white/15 text-slate-500' }}">
                                 {{ $effectiveTotalRounds > 0 && $assignedRoundsCount >= $effectiveTotalRounds ? '✓' : '2' }}
