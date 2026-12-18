@@ -63,11 +63,11 @@
 
                     <div class="hidden sm:flex items-center gap-4">
                         @auth
-                            <span class="text-xs font-mono uppercase tracking-wider text-slate-400">{{ auth()->user()->name }}</span>
-                            <span class="w-px h-4 bg-white/10"></span>
-                            <form method="POST" action="{{ route('logout') }}" id="logout-form">
+                            <span class="inline-flex items-center leading-none text-xs font-mono uppercase tracking-wider text-slate-400">{{ auth()->user()->name }}</span>
+                            <span class="w-px h-3.5 bg-white/15 shrink-0"></span>
+                            <form method="POST" action="{{ route('logout') }}" id="logout-form" class="inline-flex items-center m-0">
                                 @csrf
-                                <button type="submit" class="text-xs font-bold uppercase tracking-wider text-slate-400 hover:text-friction transition cursor-pointer">
+                                <button type="submit" class="inline-flex items-center leading-none text-xs font-bold uppercase tracking-wider text-slate-400 hover:text-friction transition cursor-pointer">
                                     Logout
                                 </button>
                             </form>

@@ -28,6 +28,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
     public int $doubleMultiplier;
     public int $doublesPerPlayer;
     public int $maxAnswersPerCategory;
+    public int $thinkingTime;
 
     public bool $showAdvanced = false;
 
@@ -64,6 +65,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
         $this->doubleMultiplier = $game->double_multiplier;
         $this->doublesPerPlayer = $game->doubles_per_player;
         $this->maxAnswersPerCategory = $game->max_answers_per_category;
+        $this->thinkingTime = $game->thinking_time ?? 30;
 
         $this->fixPlayerPositions();
 
@@ -85,7 +87,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
         if (in_array($property, [
             'topAnswersCount', 'frictionPenalty', 'notOnListPenalty', 
             'roundsPerPlayer', 'doubleMultiplier', 'doublesPerPlayer', 
-            'maxAnswersPerCategory'
+            'maxAnswersPerCategory', 'thinkingTime'
         ])) {
             $this->persistScoringSettings();
         }
@@ -100,6 +102,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
             'notOnListPenalty' => [-20, 0],
             'roundsPerPlayer' => [1, 10],
             'doublesPerPlayer' => [0, 5],
+            'thinkingTime' => [10, 90],
         ];
 
         if (!isset($bounds[$property])) {
@@ -121,6 +124,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
             'double_multiplier' => $this->doubleMultiplier,
             'doubles_per_player' => $this->doublesPerPlayer,
             'max_answers_per_category' => $this->maxAnswersPerCategory,
+            'thinking_time' => $this->thinkingTime,
         ]);
 
         $this->game->recalculateFromPlayers();
@@ -827,14 +831,45 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                 </button>
             </div>
 
+            <!-- Featured Match Length Control (Rounds / Player) -->
+            <div class="rounded-lg bg-signal/[0.07] border border-signal/40 p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="fx-kicker !text-[9px] text-signal">Game Length</p>
+                        <p class="text-sm font-bold text-white leading-tight mt-0.5">Rounds / Player</p>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button"
+                                wire:click="adjustSetting('roundsPerPlayer', -1)"
+                                class="fx-stepper-btn"
+                                aria-label="Decrease Rounds per Player">&minus;</button>
+                        <input type="number"
+                               wire:model.live="roundsPerPlayer"
+                               class="fx-no-spin bg-transparent border-0 p-0 fx-tabular text-2xl font-extrabold text-white text-center focus:ring-0 focus:outline-none w-10">
+                        <button type="button"
+                                wire:click="adjustSetting('roundsPerPlayer', 1)"
+                                class="fx-stepper-btn"
+                                aria-label="Increase Rounds per Player">+</button>
+                    </div>
+                </div>
+                <div class="pt-2 border-t border-signal/20 flex items-center justify-between text-xs">
+                    <span class="fx-tabular text-slate-300">
+                        {{ $activePlayers->count() }} {{ \Illuminate\Support\Str::plural('player', $activePlayers->count()) }} &times; {{ $roundsPerPlayer }}
+                    </span>
+                    <span class="fx-tabular font-bold text-signal">
+                        {{ $effectiveTotalRounds }} {{ \Illuminate\Support\Str::plural('Total Round', $effectiveTotalRounds) }}
+                    </span>
+                </div>
+            </div>
+
             @php
                 $scoringTiles = [
-                    ['prop' => 'topAnswersCount', 'label' => 'Top Answers', 'color' => 'text-safe'],
-                    ['prop' => 'doubleMultiplier', 'label' => 'Double Mult', 'color' => 'text-gold'],
-                    ['prop' => 'frictionPenalty', 'label' => 'Friction Penalty', 'color' => 'text-friction'],
-                    ['prop' => 'notOnListPenalty', 'label' => 'Off-List Penalty', 'color' => 'text-friction'],
-                    ['prop' => 'roundsPerPlayer', 'label' => 'Rounds / Player', 'color' => 'text-white'],
-                    ['prop' => 'doublesPerPlayer', 'label' => 'Doubles / Player', 'color' => 'text-gold'],
+                    ['prop' => 'topAnswersCount', 'label' => 'Top Answers', 'color' => 'text-safe', 'step' => 1],
+                    ['prop' => 'doubleMultiplier', 'label' => 'Double Mult', 'color' => 'text-gold', 'step' => 1],
+                    ['prop' => 'frictionPenalty', 'label' => 'Friction Penalty', 'color' => 'text-friction', 'step' => 1],
+                    ['prop' => 'notOnListPenalty', 'label' => 'Off-List Penalty', 'color' => 'text-friction', 'step' => 1],
+                    ['prop' => 'doublesPerPlayer', 'label' => 'Doubles / Player', 'color' => 'text-gold', 'step' => 1],
+                    ['prop' => 'thinkingTime', 'label' => 'Think Timer (s)', 'color' => 'text-white', 'step' => 5],
                 ];
             @endphp
 
@@ -844,14 +879,14 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                         <span class="text-[11px] font-medium text-slate-400">{{ $tile['label'] }}</span>
                         <div class="flex items-center justify-between gap-1.5">
                             <button type="button"
-                                    wire:click="adjustSetting('{{ $tile['prop'] }}', -1)"
+                                    wire:click="adjustSetting('{{ $tile['prop'] }}', -{{ $tile['step'] }})"
                                     class="fx-stepper-btn shrink-0"
                                     aria-label="Decrease {{ $tile['label'] }}">&minus;</button>
                             <input type="number"
                                    wire:model.live="{{ $tile['prop'] }}"
                                    class="fx-no-spin bg-transparent border-0 p-0 fx-tabular text-xl font-extrabold text-center {{ $tile['color'] }} focus:ring-0 focus:outline-none w-full min-w-0">
                             <button type="button"
-                                    wire:click="adjustSetting('{{ $tile['prop'] }}', 1)"
+                                    wire:click="adjustSetting('{{ $tile['prop'] }}', {{ $tile['step'] }})"
                                     class="fx-stepper-btn shrink-0"
                                     aria-label="Increase {{ $tile['label'] }}">+</button>
                         </div>
