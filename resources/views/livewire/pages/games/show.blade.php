@@ -548,7 +548,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
     @endphp
 
     <!-- Compact Page Header -->
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 mb-3.5 border-b border-white/10">
+    <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-3 mb-4">
         <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2 mb-1.5">
                 <a href="{{ route('games.index') }}"
