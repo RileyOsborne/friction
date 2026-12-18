@@ -27,25 +27,21 @@ class Player extends Model
     use HasFactory, HasUlids;
 
     /**
-     * Curated high-contrast TV-legible player colors (hex => display label).
+     * Curated 12-color maximally distinct TV-legible player palette (min pairwise CIELAB dE >= 35.7).
      */
     public const COLOR_PALETTE = [
-        '#38BDF8' => 'Sky',
-        '#3B82F6' => 'Cobalt',
-        '#818CF8' => 'Indigo',
-        '#A855F7' => 'Violet',
-        '#EC4899' => 'Magenta',
-        '#F43F5E' => 'Rose',
-        '#EF4444' => 'Crimson',
-        '#F97316' => 'Orange',
-        '#F59E0B' => 'Amber',
-        '#EAB308' => 'Gold',
+        '#22D3EE' => 'Cyan',
+        '#2563EB' => 'Blue',
+        '#9333EA' => 'Purple',
+        '#F472B6' => 'Pink',
+        '#DC2626' => 'Red',
+        '#FF7A00' => 'Orange',
+        '#FDE047' => 'Yellow',
         '#84CC16' => 'Lime',
-        '#10B981' => 'Emerald',
-        '#14B8A6' => 'Teal',
-        '#06B6D4' => 'Cyan',
-        '#FB7185' => 'Coral',
-        '#F8FAFC' => 'White',
+        '#16A34A' => 'Green',
+        '#D6A77A' => 'Sand',
+        '#94A3B8' => 'Silver',
+        '#FFFFFF' => 'White',
     ];
 
     /**
