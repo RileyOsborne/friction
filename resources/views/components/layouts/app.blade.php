@@ -27,7 +27,7 @@
 <body class="min-h-screen fx-grid-bg text-slate-100 antialiased selection:bg-signal/30">
     @unless($hideNav || request()->routeIs('games.control'))
         <nav x-data="{ mobileOpen: false }" class="sticky top-0 z-50 bg-canvas/95 border-b border-white/10">
-            <div class="max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10">
+            <div class="max-w-[105rem] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10">
                 <div class="flex items-center justify-between h-14">
                     <div class="flex items-center gap-8">
                         <a href="/" class="flex items-center">

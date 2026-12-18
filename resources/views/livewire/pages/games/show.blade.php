@@ -87,20 +87,45 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
             'roundsPerPlayer', 'doubleMultiplier', 'doublesPerPlayer', 
             'maxAnswersPerCategory'
         ])) {
-            $this->game->update([
-                'top_answers_count' => $this->topAnswersCount,
-                'friction_penalty' => $this->frictionPenalty,
-                'not_on_list_penalty' => $this->notOnListPenalty,
-                'rounds_per_player' => $this->roundsPerPlayer,
-                'double_multiplier' => $this->doubleMultiplier,
-                'doubles_per_player' => $this->doublesPerPlayer,
-                'max_answers_per_category' => $this->maxAnswersPerCategory,
-            ]);
-            
-            $this->game->recalculateFromPlayers();
-            $this->game->refresh();
-            $this->checkReady();
+            $this->persistScoringSettings();
         }
+    }
+
+    public function adjustSetting(string $property, int $delta): void
+    {
+        $bounds = [
+            'topAnswersCount' => [1, 15],
+            'doubleMultiplier' => [1, 5],
+            'frictionPenalty' => [-20, 0],
+            'notOnListPenalty' => [-20, 0],
+            'roundsPerPlayer' => [1, 10],
+            'doublesPerPlayer' => [0, 5],
+        ];
+
+        if (!isset($bounds[$property])) {
+            return;
+        }
+
+        [$min, $max] = $bounds[$property];
+        $this->{$property} = max($min, min($max, ((int) $this->{$property}) + $delta));
+        $this->persistScoringSettings();
+    }
+
+    private function persistScoringSettings(): void
+    {
+        $this->game->update([
+            'top_answers_count' => $this->topAnswersCount,
+            'friction_penalty' => $this->frictionPenalty,
+            'not_on_list_penalty' => $this->notOnListPenalty,
+            'rounds_per_player' => $this->roundsPerPlayer,
+            'double_multiplier' => $this->doubleMultiplier,
+            'doubles_per_player' => $this->doublesPerPlayer,
+            'max_answers_per_category' => $this->maxAnswersPerCategory,
+        ]);
+
+        $this->game->recalculateFromPlayers();
+        $this->game->refresh();
+        $this->checkReady();
     }
 
     private function fixPlayerPositions(): void
@@ -495,7 +520,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
     }
 }; ?>
 
-<div class="max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-5 sm:py-6" wire:poll.3s="refreshPlayerStatus">
+<div class="max-w-[105rem] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-5 sm:py-6" wire:poll.3s="refreshPlayerStatus">
     @php
         $assignedRoundsCount = collect(range(1, max($effectiveTotalRounds, 1)))
             ->filter(fn($idx) => !empty($roundCategories[$idx]))
@@ -802,42 +827,36 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                 </button>
             </div>
 
+            @php
+                $scoringTiles = [
+                    ['prop' => 'topAnswersCount', 'label' => 'Top Answers', 'color' => 'text-safe'],
+                    ['prop' => 'doubleMultiplier', 'label' => 'Double Mult', 'color' => 'text-gold'],
+                    ['prop' => 'frictionPenalty', 'label' => 'Friction Penalty', 'color' => 'text-friction'],
+                    ['prop' => 'notOnListPenalty', 'label' => 'Off-List Penalty', 'color' => 'text-friction'],
+                    ['prop' => 'roundsPerPlayer', 'label' => 'Rounds / Player', 'color' => 'text-white'],
+                    ['prop' => 'doublesPerPlayer', 'label' => 'Doubles / Player', 'color' => 'text-gold'],
+                ];
+            @endphp
+
             <div class="grid grid-cols-2 gap-2.5">
-                <label class="fx-subcard p-3 flex flex-col gap-1 cursor-text">
-                    <span class="text-[11px] font-medium text-slate-400">Top Answers</span>
-                    <input type="number" wire:model.live="topAnswersCount"
-                           class="bg-transparent border-0 p-0 fx-tabular text-xl font-extrabold text-safe focus:ring-0 focus:outline-none w-full">
-                </label>
-
-                <label class="fx-subcard p-3 flex flex-col gap-1 cursor-text">
-                    <span class="text-[11px] font-medium text-slate-400">Double Mult</span>
-                    <input type="number" wire:model.live="doubleMultiplier"
-                           class="bg-transparent border-0 p-0 fx-tabular text-xl font-extrabold text-gold focus:ring-0 focus:outline-none w-full">
-                </label>
-
-                <label class="fx-subcard p-3 flex flex-col gap-1 cursor-text">
-                    <span class="text-[11px] font-medium text-slate-400">Friction Penalty</span>
-                    <input type="number" wire:model.live="frictionPenalty"
-                           class="bg-transparent border-0 p-0 fx-tabular text-xl font-extrabold text-friction focus:ring-0 focus:outline-none w-full">
-                </label>
-
-                <label class="fx-subcard p-3 flex flex-col gap-1 cursor-text">
-                    <span class="text-[11px] font-medium text-slate-400">Off-List Penalty</span>
-                    <input type="number" wire:model.live="notOnListPenalty"
-                           class="bg-transparent border-0 p-0 fx-tabular text-xl font-extrabold text-friction focus:ring-0 focus:outline-none w-full">
-                </label>
-
-                <label class="fx-subcard p-3 flex flex-col gap-1 cursor-text">
-                    <span class="text-[11px] font-medium text-slate-400">Rounds / Player</span>
-                    <input type="number" wire:model.live="roundsPerPlayer"
-                           class="bg-transparent border-0 p-0 fx-tabular text-xl font-extrabold text-white focus:ring-0 focus:outline-none w-full">
-                </label>
-
-                <label class="fx-subcard p-3 flex flex-col gap-1 cursor-text">
-                    <span class="text-[11px] font-medium text-slate-400">Doubles / Player</span>
-                    <input type="number" wire:model.live="doublesPerPlayer"
-                           class="bg-transparent border-0 p-0 fx-tabular text-xl font-extrabold text-gold focus:ring-0 focus:outline-none w-full">
-                </label>
+                @foreach($scoringTiles as $tile)
+                    <div class="fx-subcard p-3 flex flex-col gap-2">
+                        <span class="text-[11px] font-medium text-slate-400">{{ $tile['label'] }}</span>
+                        <div class="flex items-center justify-between gap-1.5">
+                            <button type="button"
+                                    wire:click="adjustSetting('{{ $tile['prop'] }}', -1)"
+                                    class="fx-stepper-btn shrink-0"
+                                    aria-label="Decrease {{ $tile['label'] }}">&minus;</button>
+                            <input type="number"
+                                   wire:model.live="{{ $tile['prop'] }}"
+                                   class="fx-no-spin bg-transparent border-0 p-0 fx-tabular text-xl font-extrabold text-center {{ $tile['color'] }} focus:ring-0 focus:outline-none w-full min-w-0">
+                            <button type="button"
+                                    wire:click="adjustSetting('{{ $tile['prop'] }}', 1)"
+                                    class="fx-stepper-btn shrink-0"
+                                    aria-label="Increase {{ $tile['label'] }}">+</button>
+                        </div>
+                    </div>
+                @endforeach
             </div>
 
             <div class="fx-friction-card p-3.5 text-xs text-slate-200 leading-relaxed">

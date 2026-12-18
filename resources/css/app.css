@@ -47,6 +47,14 @@
         background-color: var(--color-canvas);
         color: #f4f6fa;
         font-family: var(--font-sans);
+        color-scheme: dark;
+    }
+
+    /* Proportional scaling on large 1440p/4K desktop windows without bloating laptops or 1080p */
+    @media (min-width: 1680px) and (min-height: 980px) {
+        html:not(.present-scale) {
+            font-size: clamp(16px, min(1.02vw, 1.72vh), 22px);
+        }
     }
 
     html.present-scale {
@@ -140,6 +148,43 @@
     .fx-tabular {
         font-family: var(--font-mono);
         font-variant-numeric: tabular-nums;
+    }
+
+    .fx-no-spin::-webkit-outer-spin-button,
+    .fx-no-spin::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+    .fx-no-spin {
+        -moz-appearance: textfield;
+        appearance: textfield;
+    }
+
+    .fx-stepper-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.75rem;
+        height: 1.75rem;
+        border-radius: 0.375rem;
+        background-color: var(--color-canvas);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        color: #cbd5e1;
+        font-family: var(--font-mono);
+        font-size: 0.9rem;
+        font-weight: 700;
+        line-height: 1;
+        cursor: pointer;
+        user-select: none;
+        transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 80ms ease;
+    }
+    .fx-stepper-btn:hover {
+        background-color: var(--color-surface-hover);
+        border-color: rgba(56, 189, 248, 0.55);
+        color: #ffffff;
+    }
+    .fx-stepper-btn:active {
+        transform: scale(0.94);
     }
 
     .fx-input {
