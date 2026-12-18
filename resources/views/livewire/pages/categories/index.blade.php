@@ -3,6 +3,7 @@
 use App\Models\Category;
 use App\Models\Topic;
 use App\Models\Answer;
+use App\Support\CategoryPackManager;
 use Livewire\Volt\Component;
 use Livewire\WithPagination;
 use Livewire\Attributes\Layout;
@@ -17,9 +18,13 @@ new #[Layout('components.layouts.app')] #[Title('Categories')] class extends Com
     public string $sortBy = 'title';
     public string $sortDirection = 'asc';
 
+    // Category Packs modal state
+    public bool $showPacksModal = false;
+    public ?string $confirmingRemovePackKey = null;
+    public ?string $packFeedbackMessage = null;
+    public ?string $packFeedbackError = null;
+
     // Confirmation modals
-    public bool $showImportModal = false;
-    public bool $showRemoveModal = false;
     public bool $showDeleteTopicModal = false;
     public ?string $topicToDelete = null;
     public ?string $topicToDeleteName = null;
@@ -151,6 +156,7 @@ new #[Layout('components.layouts.app')] #[Title('Categories')] class extends Com
                 ->withCount('categories')
                 ->orderBy('name')
                 ->get(),
+            'packs' => CategoryPackManager::listForUser($user),
         ];
     }
 
@@ -310,74 +316,105 @@ new #[Layout('components.layouts.app')] #[Title('Categories')] class extends Com
         ]);
     }
 
-    public function importStarterPack(): void
+    public function openPacksModal(): void
     {
-        $this->showImportModal = false;
-        
+        $this->confirmingRemovePackKey = null;
+        $this->packFeedbackMessage = null;
+        $this->packFeedbackError = null;
+        $this->showPacksModal = true;
+    }
+
+    public function closePacksModal(): void
+    {
+        $this->showPacksModal = false;
+        $this->confirmingRemovePackKey = null;
+        $this->packFeedbackMessage = null;
+        $this->packFeedbackError = null;
+    }
+
+    public function importPack(string $packKey): void
+    {
+        $this->confirmingRemovePackKey = null;
+        $this->packFeedbackMessage = null;
+        $this->packFeedbackError = null;
+
+        $meta = CategoryPackManager::find($packKey);
+        if (!$meta) {
+            $this->packFeedbackError = 'Unknown category pack.';
+            return;
+        }
+
         try {
-            (new \Database\Seeders\StarterPackSeeder())->run(auth()->id());
-            session()->flash('message', 'Starter pack imported successfully.');
-        } catch (\Exception $e) {
-            session()->flash('error', 'Failed to import starter pack: ' . $e->getMessage());
+            $count = CategoryPackManager::importForUser($packKey, auth()->id());
+            $this->packFeedbackMessage = "Imported {$count} categories from {$meta['name']}.";
+            $this->resetPage();
+        } catch (\Throwable $e) {
+            $this->packFeedbackError = "Failed to import {$meta['name']}: " . $e->getMessage();
         }
     }
 
-    public function removeStarterPack(): void
+    public function requestRemovePack(string $packKey): void
     {
-        $this->showRemoveModal = false;
-        $count = auth()->user()->categories()->where('is_starter', true)->count();
-        auth()->user()->categories()->where('is_starter', true)->delete();
-        session()->flash('message', "Archived {$count} starter pack categories.");
+        $this->packFeedbackMessage = null;
+        $this->packFeedbackError = null;
+        $this->confirmingRemovePackKey = $packKey;
     }
 
-    public function hasStarterPack(): bool
+    public function cancelRemovePack(): void
     {
-        return auth()->user()->categories()->where('is_starter', true)->exists();
+        $this->confirmingRemovePackKey = null;
     }
 
-    public function getStarterPackCount(): int
+    public function removePack(string $packKey): void
     {
-        $path = database_path('data/starter-pack.php');
-        if (!file_exists($path)) {
-            return 0;
+        $this->confirmingRemovePackKey = null;
+        $this->packFeedbackMessage = null;
+        $this->packFeedbackError = null;
+
+        $meta = CategoryPackManager::find($packKey);
+        if (!$meta) {
+            $this->packFeedbackError = 'Unknown category pack.';
+            return;
         }
-        $data = require $path;
-        return count($data['categories'] ?? []);
-    }
 
-    public function confirmImport(): void
-    {
-        $this->showImportModal = true;
-    }
+        try {
+            $user = auth()->user();
+            $count = CategoryPackManager::removeForUser($packKey, $user);
 
-    public function confirmRemove(): void
-    {
-        $this->showRemoveModal = true;
-    }
+            // Reset topic filter if the filtered topic was archived alongside the pack
+            if ($this->topicFilter && !$user->topics()->where('id', $this->topicFilter)->exists()) {
+                $this->topicFilter = null;
+            }
 
-    public function closeModals(): void
-    {
-        $this->showImportModal = false;
-        $this->showRemoveModal = false;
+            $this->packFeedbackMessage = "Archived {$count} categories from {$meta['name']}.";
+            $this->resetPage();
+        } catch (\Throwable $e) {
+            $this->packFeedbackError = "Failed to remove {$meta['name']}: " . $e->getMessage();
+        }
     }
 }; ?>
 
 <div class="max-w-[105rem] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-6 sm:py-8">
+    @php
+        $activePacksCount = collect($packs)->where('is_imported', true)->count();
+        $totalPacksCount = count($packs);
+    @endphp
+
     <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 mb-6 border-b border-white/10">
         <div>
             <p class="fx-kicker mb-1">Content Library</p>
             <h1 class="fx-display text-3xl text-white leading-none">Categories</h1>
         </div>
         <div class="flex flex-wrap items-center gap-2.5">
-            @if($this->hasStarterPack())
-                <button wire:click="confirmRemove" class="fx-btn bg-friction/10 text-friction border border-friction/35 hover:bg-friction/20">
-                    Remove Starter Pack
-                </button>
-            @else
-                <button wire:click="confirmImport" class="fx-btn fx-btn-ghost">
-                    Import Starter Pack
-                </button>
-            @endif
+            <button type="button" wire:click="openPacksModal" class="fx-btn fx-btn-ghost">
+                <svg class="w-4 h-4 text-signal shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                </svg>
+                <span>Category Packs</span>
+                <span class="fx-tabular text-[10px] px-1.5 py-0.5 rounded bg-surface-elev border border-white/15 {{ $activePacksCount > 0 ? 'text-safe' : 'text-slate-400' }}">
+                    {{ $activePacksCount }}/{{ $totalPacksCount }}
+                </span>
+            </button>
             <a href="{{ route('categories.create') }}" class="fx-btn fx-btn-primary">
                 + New Category
             </a>
@@ -487,9 +524,11 @@ new #[Layout('components.layouts.app')] #[Title('Categories')] class extends Com
                 <div class="fx-card p-10 min-h-[22rem] flex flex-col items-center justify-center text-center">
                     <p class="fx-kicker mb-2">No Categories Found</p>
                     <p class="text-sm text-slate-400 mb-5">Try adjusting your filters or create a new Top-10 category.</p>
-                    <div class="flex justify-center gap-3">
+                    <div class="flex flex-wrap justify-center gap-3">
                         @if($search || $topicFilter)
                             <button wire:click="clearFilters" class="fx-btn fx-btn-ghost">Clear Filters</button>
+                        @else
+                            <button type="button" wire:click="openPacksModal" class="fx-btn fx-btn-ghost">Browse Category Packs</button>
                         @endif
                         <a href="{{ route('categories.create') }}" class="fx-btn fx-btn-primary">+ Create Category</a>
                     </div>
@@ -639,83 +678,167 @@ new #[Layout('components.layouts.app')] #[Title('Categories')] class extends Com
         </div>
     @endif
 
-    <!-- Import Starter Pack Modal -->
-    @if($showImportModal)
+    <!-- Category Packs Manager Modal -->
+    @if($showPacksModal)
         <div class="fixed inset-0 z-50 overflow-y-auto" aria-modal="true">
             <div class="flex min-h-screen items-center justify-center p-4">
-                <div class="fixed inset-0 bg-black/75" wire:click="closeModals" wire:loading.class="pointer-events-none" wire:target="importStarterPack"></div>
-                <div class="relative fx-card w-full max-w-md overflow-hidden">
-                    <div class="px-5 py-3.5 border-b border-white/10 bg-surface-elev flex justify-between items-center">
-                        <h3 class="fx-display text-lg text-white">Import Starter Pack</h3>
-                        <button wire:click="closeModals" wire:loading.attr="disabled" wire:target="importStarterPack" class="text-slate-400 hover:text-white disabled:opacity-40 text-xl leading-none cursor-pointer">&times;</button>
+                <div class="fixed inset-0 bg-black/80"
+                     wire:click="closePacksModal"
+                     wire:loading.class="pointer-events-none"
+                     wire:target="importPack,removePack"></div>
+                <div class="relative fx-card w-full max-w-2xl max-h-[88vh] overflow-hidden flex flex-col">
+                    <div class="px-5 py-4 border-b border-white/10 bg-surface-elev flex items-start justify-between gap-4">
+                        <div>
+                            <p class="fx-kicker">Built-in Collections</p>
+                            <h3 class="fx-display text-2xl text-white leading-tight">Category Packs</h3>
+                            <p class="text-xs text-slate-400 mt-1">
+                                Import or remove themed packs anytime. Removing a pack only archives that pack's categories.
+                            </p>
+                        </div>
+                        <button type="button"
+                                wire:click="closePacksModal"
+                                wire:loading.attr="disabled"
+                                wire:target="importPack,removePack"
+                                class="text-slate-400 hover:text-white disabled:opacity-40 text-2xl leading-none cursor-pointer px-1">&times;</button>
                     </div>
-                    <div class="p-5">
-                        <p class="text-sm text-slate-300 mb-5">
-                            Add <strong class="text-white">{{ $this->getStarterPackCount() }} ready-to-play categories</strong> across multiple topics to your library?
-                        </p>
 
-                        <div wire:loading.flex wire:target="importStarterPack" class="mb-5 items-center gap-3 px-3.5 py-2.5 rounded-lg bg-signal/10 border border-signal/35 text-xs text-signal font-medium">
+                    <div class="p-5 overflow-y-auto space-y-3.5 custom-scrollbar">
+                        @if($packFeedbackMessage)
+                            <div class="px-3.5 py-2.5 rounded-lg bg-safe/10 border border-safe/35 text-safe text-xs font-medium">
+                                {{ $packFeedbackMessage }}
+                            </div>
+                        @endif
+
+                        @if($packFeedbackError)
+                            <div class="px-3.5 py-2.5 rounded-lg bg-friction/10 border border-friction/35 text-friction text-xs font-medium">
+                                {{ $packFeedbackError }}
+                            </div>
+                        @endif
+
+                        <div wire:loading.flex wire:target="importPack,removePack"
+                             class="items-center gap-3 px-3.5 py-2.5 rounded-lg bg-signal/10 border border-signal/35 text-xs text-signal font-medium">
                             <svg class="w-4 h-4 animate-spin shrink-0" fill="none" viewBox="0 0 24 24">
                                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
                                 <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
                             </svg>
-                            <span>Importing {{ $this->getStarterPackCount() }} categories into your library...</span>
+                            <span>Updating your category library...</span>
                         </div>
 
-                        <div class="flex justify-end gap-2.5">
-                            <button type="button" wire:click="closeModals" wire:loading.attr="disabled" wire:target="importStarterPack" class="fx-btn fx-btn-ghost">Cancel</button>
-                            <button type="button" wire:click="importStarterPack" wire:loading.attr="disabled" wire:target="importStarterPack" class="fx-btn fx-btn-primary">
-                                <span wire:loading.remove wire:target="importStarterPack">Import</span>
-                                <span wire:loading.inline-flex wire:target="importStarterPack" class="items-center gap-2">
-                                    <svg class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
-                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
-                                        <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
-                                    </svg>
-                                    Importing...
-                                </span>
-                            </button>
-                        </div>
+                        @foreach($packs as $pack)
+                            @php
+                                $isConfirmingRemove = $confirmingRemovePackKey === $pack['key'];
+                                $accentBorder = match($pack['accent']) {
+                                    'friction' => 'border-l-friction',
+                                    'gold' => 'border-l-gold',
+                                    'safe' => 'border-l-safe',
+                                    default => 'border-l-signal',
+                                };
+                                $badgeClasses = match($pack['accent']) {
+                                    'friction' => 'bg-friction/15 text-friction border-friction/35',
+                                    'gold' => 'bg-gold/15 text-gold border-gold/35',
+                                    'safe' => 'bg-safe/15 text-safe border-safe/35',
+                                    default => 'bg-signal/15 text-signal border-signal/35',
+                                };
+                                $visibleTopics = array_slice($pack['topics'], 0, 5);
+                                $extraTopicsCount = max(0, count($pack['topics']) - count($visibleTopics));
+                            @endphp
+
+                            <div wire:key="pack-card-{{ $pack['key'] }}"
+                                 class="fx-subcard border-l-[3px] {{ $accentBorder }} p-4 space-y-3">
+                                <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                                    <div class="min-w-0 space-y-1.5">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <h4 class="fx-display text-lg text-white leading-none">{{ $pack['name'] }}</h4>
+                                            <span class="fx-badge border {{ $badgeClasses }}">{{ $pack['badge'] }}</span>
+                                            @if($pack['is_imported'])
+                                                <span class="fx-badge bg-safe/15 text-safe border border-safe/35">
+                                                    Imported · {{ $pack['imported_count'] }}
+                                                </span>
+                                            @else
+                                                <span class="fx-badge bg-surface text-slate-400 border border-white/10">
+                                                    {{ $pack['category_count'] }} Categories
+                                                </span>
+                                            @endif
+                                        </div>
+
+                                        <p class="text-xs text-slate-300 leading-relaxed">
+                                            {{ $pack['description'] }}
+                                        </p>
+
+                                        @if(!empty($visibleTopics))
+                                            <div class="flex flex-wrap items-center gap-1.5 pt-1">
+                                                @foreach($visibleTopics as $topicName)
+                                                    <span class="px-2 py-0.5 rounded bg-canvas border border-white/10 text-[10px] fx-tabular uppercase tracking-wider text-slate-400">
+                                                        {{ $topicName }}
+                                                    </span>
+                                                @endforeach
+                                                @if($extraTopicsCount > 0)
+                                                    <span class="text-[10px] fx-tabular uppercase tracking-wider text-slate-500">
+                                                        +{{ $extraTopicsCount }} more
+                                                    </span>
+                                                @endif
+                                            </div>
+                                        @endif
+                                    </div>
+
+                                    <div class="flex items-center gap-2 shrink-0 sm:pt-0.5">
+                                        @if($pack['is_imported'])
+                                            @if($isConfirmingRemove)
+                                                <button type="button"
+                                                        wire:click="cancelRemovePack"
+                                                        wire:loading.attr="disabled"
+                                                        wire:target="importPack,removePack"
+                                                        class="fx-btn fx-btn-ghost !py-1.5 !px-3">
+                                                    Cancel
+                                                </button>
+                                                <button type="button"
+                                                        wire:click="removePack('{{ $pack['key'] }}')"
+                                                        wire:loading.attr="disabled"
+                                                        wire:target="importPack,removePack"
+                                                        class="fx-btn fx-btn-danger !py-1.5 !px-3">
+                                                    Confirm Remove
+                                                </button>
+                                            @else
+                                                <button type="button"
+                                                        wire:click="requestRemovePack('{{ $pack['key'] }}')"
+                                                        wire:loading.attr="disabled"
+                                                        wire:target="importPack,removePack"
+                                                        class="fx-btn bg-friction/10 text-friction border border-friction/35 hover:bg-friction/20 !py-1.5 !px-3.5">
+                                                    Remove
+                                                </button>
+                                            @endif
+                                        @else
+                                            <button type="button"
+                                                    wire:click="importPack('{{ $pack['key'] }}')"
+                                                    wire:loading.attr="disabled"
+                                                    wire:target="importPack,removePack"
+                                                    class="fx-btn fx-btn-primary !py-1.5 !px-3.5">
+                                                Import Pack
+                                            </button>
+                                        @endif
+                                    </div>
+                                </div>
+
+                                @if($isConfirmingRemove)
+                                    <div class="pt-2.5 border-t border-white/10 text-xs text-slate-400">
+                                        Archives all <strong class="text-white">{{ $pack['imported_count'] }}</strong> categories from <strong class="text-white">{{ $pack['name'] }}</strong>. You can re-import this pack anytime.
+                                    </div>
+                                @endif
+                            </div>
+                        @endforeach
                     </div>
-                </div>
-            </div>
-        </div>
-    @endif
 
-    <!-- Remove Starter Pack Modal -->
-    @if($showRemoveModal)
-        <div class="fixed inset-0 z-50 overflow-y-auto" aria-modal="true">
-            <div class="flex min-h-screen items-center justify-center p-4">
-                <div class="fixed inset-0 bg-black/75" wire:click="closeModals" wire:loading.class="pointer-events-none" wire:target="removeStarterPack"></div>
-                <div class="relative fx-card w-full max-w-md overflow-hidden">
-                    <div class="px-5 py-3.5 border-b border-white/10 bg-surface-elev flex justify-between items-center">
-                        <h3 class="fx-display text-lg text-friction">Remove Starter Pack</h3>
-                        <button wire:click="closeModals" wire:loading.attr="disabled" wire:target="removeStarterPack" class="text-slate-400 hover:text-white disabled:opacity-40 text-xl leading-none cursor-pointer">&times;</button>
-                    </div>
-                    <div class="p-5">
-                        <p class="text-sm text-slate-200 mb-1.5">This removes all starter pack categories from your library.</p>
-                        <p class="text-xs text-slate-400 mb-5">You can import them again anytime.</p>
-
-                        <div wire:loading.flex wire:target="removeStarterPack" class="mb-5 items-center gap-3 px-3.5 py-2.5 rounded-lg bg-friction/10 border border-friction/35 text-xs text-friction font-medium">
-                            <svg class="w-4 h-4 animate-spin shrink-0" fill="none" viewBox="0 0 24 24">
-                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
-                                <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
-                            </svg>
-                            <span>Archiving starter pack categories...</span>
-                        </div>
-
-                        <div class="flex justify-end gap-2.5">
-                            <button type="button" wire:click="closeModals" wire:loading.attr="disabled" wire:target="removeStarterPack" class="fx-btn fx-btn-ghost">Cancel</button>
-                            <button type="button" wire:click="removeStarterPack" wire:loading.attr="disabled" wire:target="removeStarterPack" class="fx-btn fx-btn-danger">
-                                <span wire:loading.remove wire:target="removeStarterPack">Remove</span>
-                                <span wire:loading.inline-flex wire:target="removeStarterPack" class="items-center gap-2">
-                                    <svg class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
-                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
-                                        <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
-                                    </svg>
-                                    Removing...
-                                </span>
-                            </button>
-                        </div>
+                    <div class="px-5 py-3 border-t border-white/10 bg-surface-elev flex items-center justify-between gap-3">
+                        <span class="fx-tabular text-[11px] text-slate-400">
+                            {{ $activePacksCount }} of {{ $totalPacksCount }} packs active
+                        </span>
+                        <button type="button"
+                                wire:click="closePacksModal"
+                                wire:loading.attr="disabled"
+                                wire:target="importPack,removePack"
+                                class="fx-btn fx-btn-ghost">
+                            Done
+                        </button>
                     </div>
                 </div>
             </div>

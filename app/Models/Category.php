@@ -32,6 +32,7 @@ class Category extends Model
         'description',
         'played_at',
         'is_starter',
+        'pack_key',
     ];
 
     protected $casts = [
