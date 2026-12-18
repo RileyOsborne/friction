@@ -28,9 +28,11 @@ new #[Layout('components.layouts.app')] #[Title('Register')] class extends Compo
             'password' => Hash::make($this->password),
         ]);
 
-        Auth::login($user);
+        Auth::login($user, true);
 
-        $this->redirect(route('games.index', absolute: false), navigate: true);
+        session()->regenerate();
+
+        $this->redirect(route('games.index', absolute: false));
     }
 }; ?>
 

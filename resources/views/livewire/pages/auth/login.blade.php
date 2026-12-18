@@ -9,7 +9,7 @@ use Livewire\Volt\Component;
 new #[Layout('components.layouts.app')] #[Title('Login')] class extends Component {
     public string $username = '';
     public string $password = '';
-    public bool $remember = false;
+    public bool $remember = true;
 
     public function login(): void
     {
@@ -26,7 +26,7 @@ new #[Layout('components.layouts.app')] #[Title('Login')] class extends Componen
 
         session()->regenerate();
 
-        $this->redirectIntended(default: route('games.index', absolute: false), navigate: true);
+        $this->redirectIntended(default: route('games.index', absolute: false));
     }
 }; ?>
 

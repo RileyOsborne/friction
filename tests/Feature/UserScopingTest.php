@@ -30,11 +30,18 @@ class UserScopingTest extends TestCase
         Volt::test('pages.auth.login')
             ->set('username', 'testuser')
             ->set('password', 'password123')
+            ->set('remember', true)
             ->call('login')
             ->assertHasNoErrors()
             ->assertRedirect(route('games.index'));
 
         $this->assertAuthenticatedAs($user);
+        $this->assertNotNull($user->refresh()->remember_token);
+        $this->assertNotEmpty(
+            collect(app('cookie')->getQueuedCookies())
+                ->filter(fn($c) => str_starts_with($c->getName(), 'remember_web_'))
+                ->all()
+        );
     }
 
     public function test_users_can_only_see_their_own_games()

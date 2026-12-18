@@ -662,9 +662,9 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                         </div>
                     </div>
                 @empty
-                    <div class="py-8 border border-dashed border-white/15 rounded-lg text-center bg-canvas/50">
-                        <p class="fx-kicker">No players yet</p>
-                        <p class="text-xs text-slate-400 mt-1">Add manually or share the join code below</p>
+                    <div class="py-8 px-4 border border-dashed border-white/15 rounded-lg text-center bg-canvas/50">
+                        <p class="text-xs font-bold uppercase tracking-wider text-slate-300">No players yet</p>
+                        <p class="text-sm text-slate-400 mt-1.5">Add manually or share the join code below</p>
                     </div>
                 @endforelse
             </div>
@@ -744,19 +744,19 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                                      class="w-16 h-16 block">
                             </div>
                             <div class="min-w-0 flex-1 space-y-1">
-                                <p class="fx-kicker !text-[9px]">Player Join Code</p>
+                                <p class="fx-kicker">Player Join Code</p>
                                 <p class="fx-tabular text-xl font-extrabold tracking-[0.14em] text-white leading-none">{{ $game->join_code }}</p>
                                 <button type="button"
                                         data-join-url="{{ $fullJoinUrl }}"
                                         @click="copyLink($el.dataset.joinUrl)"
-                                        class="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-signal hover:text-white transition cursor-pointer pt-1">
+                                        class="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-signal hover:text-white transition cursor-pointer pt-1">
                                     <span x-show="!copied && !copyError">Copy Direct Link &rarr;</span>
                                     <span x-show="copied" x-cloak class="text-safe">Copied!</span>
                                     <span x-show="copyError" x-cloak class="text-friction">Copy Failed</span>
                                 </button>
                             </div>
                         </div>
-                        <p class="fx-tabular text-[11px] text-slate-400 break-all select-all pt-2 border-t border-white/10 leading-snug">{{ $fullJoinUrl }}</p>
+                        <p class="fx-tabular text-xs text-slate-300 break-all select-all pt-2 border-t border-white/10 leading-snug">{{ $fullJoinUrl }}</p>
                     </div>
                 </div>
             @endif
@@ -803,9 +803,11 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
             <!-- Rounds List -->
             <div class="space-y-2.5 flex-1 max-h-[540px] overflow-y-auto pr-1 custom-scrollbar">
                 @if($effectiveTotalRounds === 0)
-                    <div class="h-full min-h-[200px] border border-dashed border-white/15 rounded-lg flex flex-col items-center justify-center text-center p-6 bg-canvas/40">
-                        <p class="fx-kicker mb-1">No Active Rounds Yet</p>
-                        <p class="text-sm text-slate-300 max-w-sm">Add at least one player on the left to generate rounds ({{ $roundsPerPlayer }} rounds per player).</p>
+                    <div class="h-full min-h-[240px] border border-dashed border-white/15 rounded-lg flex flex-col items-center justify-center text-center p-8 bg-canvas/40">
+                        <p class="fx-display text-2xl sm:text-3xl text-white leading-none mb-2">No Active Rounds Yet</p>
+                        <p class="text-sm sm:text-base text-slate-300 max-w-md leading-relaxed">
+                            Add at least one player on the left to generate rounds ({{ $roundsPerPlayer }} {{ \Illuminate\Support\Str::plural('round', $roundsPerPlayer) }} per player).
+                        </p>
                     </div>
                 @else
                     @for($i = 1; $i <= $effectiveTotalRounds; $i++)
@@ -892,8 +894,8 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
             <div class="rounded-lg bg-signal/[0.07] border border-signal/40 p-3.5 space-y-2.5">
                 <div class="flex items-center justify-between gap-3">
                     <div class="min-w-0">
-                        <p class="fx-kicker !text-[9px] text-signal">Game Length</p>
-                        <p class="text-sm font-bold text-white leading-tight mt-0.5">Rounds / Player</p>
+                        <p class="fx-kicker text-signal">Game Length</p>
+                        <p class="text-base font-bold text-white leading-tight mt-0.5">Rounds / Player</p>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
                         <button type="button"
@@ -909,7 +911,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                                 aria-label="Increase Rounds per Player">+</button>
                     </div>
                 </div>
-                <div class="pt-2 border-t border-signal/20 flex items-center justify-between text-xs">
+                <div class="pt-2 border-t border-signal/20 flex items-center justify-between text-xs sm:text-sm">
                     <span class="fx-tabular text-slate-300">
                         {{ $activePlayers->count() }} {{ \Illuminate\Support\Str::plural('player', $activePlayers->count()) }} &times; {{ $roundsPerPlayer }}
                     </span>
@@ -920,12 +922,12 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
             </div>
 
             <!-- Top Answers + Live Friction Split -->
-            <div class="fx-subcard p-3 space-y-2">
+            <div class="fx-subcard p-3.5 space-y-2">
                 <div class="flex items-center justify-between gap-3">
                     <div class="min-w-0">
-                        <span class="text-[11px] font-medium text-slate-400 block">Top Answers</span>
-                        <span class="fx-tabular text-[11px] text-slate-500">
-                            #1–#{{ $topAnswersCount }} safe · <span class="text-friction">#{{ $topAnswersCount + 1 }}–#{{ $maxAnswersPerCategory }} friction</span>
+                        <span class="text-sm font-bold text-white block leading-tight">Top Answers</span>
+                        <span class="fx-tabular text-xs font-medium text-slate-300 mt-1 block">
+                            <span class="text-safe">#1–#{{ $topAnswersCount }} safe</span> · <span class="text-friction">#{{ $topAnswersCount + 1 }}–#{{ $maxAnswersPerCategory }} friction</span>
                         </span>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
@@ -956,7 +958,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
             <div class="grid grid-cols-2 gap-2.5">
                 @foreach($scoringTiles as $tile)
                     <div class="fx-subcard p-3 flex flex-col gap-2">
-                        <span class="text-[11px] font-medium text-slate-400">{{ $tile['label'] }}</span>
+                        <span class="text-xs font-semibold text-slate-300">{{ $tile['label'] }}</span>
                         <div class="flex items-center justify-between gap-1.5">
                             <button type="button"
                                     wire:click="adjustSetting('{{ $tile['prop'] }}', -{{ $tile['step'] }})"
@@ -975,20 +977,20 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
             </div>
 
             <!-- Customizable Turn Timers -->
-            <div class="pt-3 border-t border-white/10 space-y-2">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="fx-kicker">Turn Timers</span>
-                    <span class="fx-tabular text-[10px] text-slate-400">0 = Off · Timeout {{ $notOnListPenalty }} pts</span>
+            <div class="pt-3 border-t border-white/10 space-y-2.5">
+                <div>
+                    <span class="fx-kicker block">Turn Timers</span>
+                    <span class="fx-tabular text-xs text-slate-300 mt-0.5 block">0 = Off · Timeout {{ $notOnListPenalty }} pts</span>
                 </div>
                 <div class="grid grid-cols-2 gap-2.5">
                     <div class="fx-subcard p-3 flex flex-col gap-2">
-                        <span class="text-[11px] font-medium text-slate-400">First Player</span>
+                        <span class="text-xs font-semibold text-slate-300">First Player</span>
                         <div class="flex items-center justify-between gap-1.5">
                             <button type="button"
                                     wire:click="adjustSetting('thinkingTime', -5)"
                                     class="fx-stepper-btn shrink-0"
                                     aria-label="Decrease First Player Timer">&minus;</button>
-                            <span class="fx-tabular text-lg font-extrabold text-center {{ $thinkingTime > 0 ? 'text-gold' : 'text-slate-500' }} flex-1">
+                            <span class="fx-tabular text-lg font-extrabold text-center {{ $thinkingTime > 0 ? 'text-gold' : 'text-slate-400' }} flex-1">
                                 {{ $thinkingTime > 0 ? $thinkingTime . 's' : 'Off' }}
                             </span>
                             <button type="button"
@@ -998,13 +1000,13 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                         </div>
                     </div>
                     <div class="fx-subcard p-3 flex flex-col gap-2">
-                        <span class="text-[11px] font-medium text-slate-400">Next Players</span>
+                        <span class="text-xs font-semibold text-slate-300">Next Players</span>
                         <div class="flex items-center justify-between gap-1.5">
                             <button type="button"
                                     wire:click="adjustSetting('turnTime', -5)"
                                     class="fx-stepper-btn shrink-0"
                                     aria-label="Decrease Next Players Timer">&minus;</button>
-                            <span class="fx-tabular text-lg font-extrabold text-center {{ $turnTime > 0 ? 'text-signal' : 'text-slate-500' }} flex-1">
+                            <span class="fx-tabular text-lg font-extrabold text-center {{ $turnTime > 0 ? 'text-signal' : 'text-slate-400' }} flex-1">
                                 {{ $turnTime > 0 ? $turnTime . 's' : 'Off' }}
                             </span>
                             <button type="button"
