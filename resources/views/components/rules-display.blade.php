@@ -20,7 +20,7 @@
                 <span class="fx-tabular font-bold text-safe {{ $presentation ? 'text-[1.1rem]' : 'text-sm' }}">+1 to +{{ $topAnswersCount }}</span>
             </div>
             <p class="{{ $presentation ? 'text-[1.15rem] leading-relaxed' : 'text-sm leading-relaxed' }} text-slate-300">
-                Rank <strong class="text-white">#1 = +1 pt</strong>, <strong class="text-white">#5 = +5 pts</strong>, all the way to <strong class="text-safe">#{{ $topAnswersCount }} = +{{ $topAnswersCount }} pts</strong>.
+                Rank <strong class="text-white whitespace-nowrap">#1 = +1 pt</strong>, <strong class="text-white whitespace-nowrap">#5 = +5 pts</strong>, all the way to <strong class="text-safe whitespace-nowrap">#{{ $topAnswersCount }} = +{{ $topAnswersCount }} pts</strong>.
             </p>
         </div>
     </div>
