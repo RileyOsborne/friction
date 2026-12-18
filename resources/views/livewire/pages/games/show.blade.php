@@ -487,15 +487,24 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                 </span>
             </div>
 
-            <div class="flex items-center gap-2 group" x-data="{ name: @entangle('gameName') }">
-                <input type="text"
+            <div class="group flex items-center gap-2.5 bg-surface border border-white/15 hover:border-white/30 focus-within:border-signal rounded-lg px-3.5 py-1.5 max-w-md transition"
+                 x-data="{ name: @entangle('gameName') }">
+                <label for="game-name-input" class="sr-only">Game Name</label>
+                <input id="game-name-input"
+                       x-ref="gameNameInput"
+                       type="text"
                        wire:model.live.debounce.500ms="gameName"
                        x-model="name"
-                       class="bg-transparent border-0 border-b border-transparent hover:border-white/20 focus:border-signal focus:ring-0 focus:outline-none p-0 fx-display text-2xl sm:text-3xl text-white leading-tight w-full max-w-xl"
-                       placeholder="GAME NAME...">
-                <svg class="w-4 h-4 text-slate-600 group-hover:text-slate-300 transition shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
-                </svg>
+                       class="bg-transparent border-0 focus:ring-0 focus:outline-none p-0 fx-display text-2xl sm:text-3xl text-white leading-tight w-full min-w-0 placeholder:text-slate-500"
+                       placeholder="ENTER GAME NAME...">
+                <button type="button"
+                        @click="$refs.gameNameInput.focus(); $refs.gameNameInput.select()"
+                        class="text-slate-400 group-hover:text-white group-focus-within:text-signal transition shrink-0 cursor-pointer"
+                        title="Rename game">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
+                    </svg>
+                </button>
             </div>
         </div>
 
