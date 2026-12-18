@@ -19,11 +19,21 @@ new class extends Component {
         $this->loadPlayerState();
     }
 
-    #[On('echo:game.{game.id},player.answer.submitted')]
+    #[On('echo:game.{game.id},.player.answer.submitted')]
+    #[On('gm-sync-answers')]
     #[On('player-answer-updated')]
     public function syncSubmittedAnswers(): void
     {
-        $this->loadPlayerState(onlyMissing: false);
+        $stateMachine = new GameStateMachine($this->game);
+        if ($stateMachine->checkAndHandleTimeout()) {
+            $this->game->refresh();
+            $this->currentRound->refresh();
+            $this->loadPlayerState();
+            $this->dispatch('player-answer-updated');
+            return;
+        }
+
+        $this->loadPlayerState(onlyMissing: true);
     }
 
     public function loadPlayerState(bool $onlyMissing = false): void
@@ -133,17 +143,29 @@ new class extends Component {
         $stateMachine = new GameStateMachine($this->game);
         $turnInfo = $stateMachine->getCurrentTurnInfo();
 
+        $secondsLeft = null;
+        if (
+            $turnInfo['timerMode'] === 'countdown'
+            && $this->game->timer_running
+            && $this->game->timer_started_at
+            && $turnInfo['turnDuration'] > 0
+        ) {
+            $elapsed = max(0, now()->timestamp - $this->game->timer_started_at->timestamp);
+            $secondsLeft = max(0, $turnInfo['turnDuration'] - $elapsed);
+        }
+
         return [
             'turnOrder' => $turnOrder,
             'playerAnswerMap' => $playerAnswerMap,
             'answerOptions' => $answers,
             'currentPlayer' => $turnInfo['currentPlayer'],
             'timerMode' => $turnInfo['timerMode'],
+            'secondsLeft' => $secondsLeft,
         ];
     }
 }; ?>
 
-<div class="fx-card p-4 sm:p-5 space-y-4">
+<div class="fx-card p-4 sm:p-5 space-y-4" wire:poll.1s="syncSubmittedAnswers">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-white/10">
         <div>
             <div class="flex items-center gap-2 mb-1">
@@ -156,7 +178,7 @@ new class extends Component {
         <div class="flex flex-wrap items-center gap-2 shrink-0">
             @if($currentPlayer)
                 <span class="fx-badge bg-gold/10 text-gold border border-gold/35">
-                    Turn: {{ $currentPlayer->name }}
+                    Turn: {{ $currentPlayer->name }}@if($secondsLeft !== null) · {{ $secondsLeft }}s @endif
                 </span>
             @endif
             <span class="fx-badge bg-surface-elev text-slate-300 border border-white/10">
@@ -185,6 +207,10 @@ new class extends Component {
                         @if($existingAnswer['is_on_list'])
                             <span class="fx-tabular text-[10px] font-bold uppercase {{ $existingAnswer['is_friction'] ? 'text-friction' : 'text-safe' }}">
                                 #{{ $existingAnswer['answer']->position }} · {{ $existingAnswer['points'] > 0 ? '+' : '' }}{{ $existingAnswer['points'] }}@if($existingAnswer['was_doubled']) (2×)@endif
+                            </span>
+                        @elseif($existingAnswer['raw_text'] === 'Timed Out')
+                            <span class="fx-tabular text-[10px] font-bold uppercase text-friction">
+                                ⏱ Timed Out · {{ $existingAnswer['points'] }}
                             </span>
                         @else
                             <span class="fx-tabular text-[10px] font-bold uppercase text-slate-400">

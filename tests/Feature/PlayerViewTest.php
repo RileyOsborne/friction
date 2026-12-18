@@ -144,5 +144,85 @@ class PlayerViewTest extends TestCase
 
         // Player phone still shows their exact raw entry, NOT "United States of America"
         $component->assertSet('submittedAnswer', 'united states');
+        // Player phone header score stays 0 during collecting so their rank/points aren't spoiled early
+        $component->assertViewHas('displayedScore', 0);
+    }
+
+    public function test_player_cannot_submit_before_their_turn()
+    {
+        Event::fake();
+
+        $this->game->update([
+            'status' => 'playing',
+            'current_round' => 1,
+            'player_count' => 2,
+        ]);
+
+        $player1 = Player::factory()->create([
+            'game_id' => $this->game->id,
+            'name' => 'Test1',
+            'position' => 1,
+        ]);
+        $player2 = Player::factory()->create([
+            'game_id' => $this->game->id,
+            'name' => 'Test2',
+            'position' => 2,
+        ]);
+
+        $category = Category::factory()->create();
+        Answer::factory()->create([
+            'category_id' => $category->id,
+            'text' => 'Stranger Things',
+            'position' => 1,
+            'points' => 1,
+        ]);
+
+        $round = Round::factory()->create([
+            'game_id' => $this->game->id,
+            'round_number' => 1,
+            'category_id' => $category->id,
+            'status' => RoundStatus::Collecting->value,
+        ]);
+
+        $this->mock(\App\Services\PlayerConnectionService::class, function ($mock) use ($player1, $player2) {
+            $mock->shouldReceive('heartbeat')->andReturn(null);
+            $mock->shouldReceive('isActive')->andReturn(true);
+            $mock->shouldReceive('getActivePlayers')->andReturn(collect([$player1, $player2]));
+        });
+
+        // Player 2 tries to submit while it is Player 1's turn -> must be blocked
+        session(['player_token' => 'token-p2', 'player_id' => $player2->id]);
+        $p2Component = Volt::test('pages.player.play', ['game' => $this->game])
+            ->assertSet('currentTurnPlayerId', $player1->id)
+            ->set('answerText', 'Black Mirror')
+            ->call('submitAnswer')
+            ->assertSet('hasSubmitted', false);
+
+        $this->assertDatabaseMissing('player_answers', [
+            'player_id' => $player2->id,
+            'round_id' => $round->id,
+        ]);
+
+        // Player 1 submits on their turn -> succeeds
+        session(['player_token' => 'token-p1', 'player_id' => $player1->id]);
+        Volt::test('pages.player.play', ['game' => $this->game])
+            ->assertSet('currentTurnPlayerId', $player1->id)
+            ->set('answerText', 'Stranger Things')
+            ->call('submitAnswer')
+            ->assertSet('hasSubmitted', true);
+
+        // Now Player 2 refreshes state and submits -> succeeds
+        session(['player_token' => 'token-p2', 'player_id' => $player2->id]);
+        $p2Component->call('loadCurrentState')
+            ->assertSet('currentTurnPlayerId', $player2->id)
+            ->set('answerText', 'Black Mirror')
+            ->call('submitAnswer')
+            ->assertSet('hasSubmitted', true);
+
+        $this->assertDatabaseHas('player_answers', [
+            'player_id' => $player2->id,
+            'round_id' => $round->id,
+            'input_text' => 'Black Mirror',
+        ]);
     }
 }

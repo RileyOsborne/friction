@@ -32,7 +32,12 @@ class GameStateDTO
         public ?string $category_title,
         public ?string $category_description,
         public array $players,
-        public array $config
+        public array $config,
+        public int $total_rounds = 0,
+        public bool $has_friction_answers = false,
+        public int $max_answer_position = 0,
+        public int $turn_time = 15,
+        public int $turn_duration = 0
     ) {}
 
     public static function fromModel(Game $game, ?Round $round, array $turnInfo): self
@@ -41,12 +46,16 @@ class GameStateDTO
         $collectedAnswers = [];
         $categoryTitle = null;
         $categoryDescription = null;
+        $hasFrictionAnswers = false;
+        $maxAnswerPosition = 0;
 
         if ($round) {
             $categoryTitle = $round->category->title;
             $categoryDescription = $round->category->description;
 
             $answers = $round->category->answers->sortBy('position');
+            $hasFrictionAnswers = $answers->contains(fn($a) => $a->position > $game->top_answers_count);
+            $maxAnswerPosition = (int) ($answers->max('position') ?? 0);
             $revealedCount = $round->current_slide;
 
             foreach ($answers as $answer) {
@@ -128,7 +137,12 @@ class GameStateDTO
                 'doubleMultiplier' => $game->double_multiplier,
                 'doublesPerPlayer' => $game->doubles_per_player,
                 'maxAnswersPerCategory' => $game->max_answers_per_category,
-            ]
+            ],
+            total_rounds: (int) $game->total_rounds,
+            has_friction_answers: $hasFrictionAnswers,
+            max_answer_position: $maxAnswerPosition,
+            turn_time: (int) ($game->turn_time ?? 15),
+            turn_duration: (int) ($turnInfo['turnDuration'] ?? 0)
         );
     }
 
@@ -138,6 +152,7 @@ class GameStateDTO
             'gameId' => $this->game_id,
             'showRules' => $this->show_rules,
             'currentRound' => $this->current_round,
+            'totalRounds' => $this->total_rounds,
             'roundStatus' => $this->round_status,
             'currentSlide' => $this->current_slide,
             'gameStatus' => $this->game_status,
@@ -149,6 +164,8 @@ class GameStateDTO
             'timerRunning' => $this->timer_running,
             'timerStartedAt' => $this->timer_started_at,
             'thinkingTime' => $this->thinking_time,
+            'turnTime' => $this->turn_time,
+            'turnDuration' => $this->turn_duration,
             'currentTurnPlayerId' => $this->current_turn_player_id,
             'currentTurnPlayerName' => $this->current_turn_player_name,
             'currentTurnPlayerColor' => $this->current_turn_player_color,
@@ -157,6 +174,8 @@ class GameStateDTO
             'allAnswered' => $this->all_answered,
             'categoryTitle' => $this->category_title,
             'categoryDescription' => $this->category_description,
+            'hasFrictionAnswers' => $this->has_friction_answers,
+            'maxAnswerPosition' => $this->max_answer_position,
             'players' => $this->players,
             'config' => $this->config,
         ];

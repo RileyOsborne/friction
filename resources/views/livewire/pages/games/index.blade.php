@@ -27,6 +27,7 @@ new #[Layout('components.layouts.app')] #[Title('Games')] class extends Componen
                 ->withCount('players', 'rounds')
                 ->latest()
                 ->paginate($this->perPage),
+            'categoryCount' => auth()->user()->categories()->count(),
         ];
     }
 
@@ -100,7 +101,7 @@ new #[Layout('components.layouts.app')] #[Title('Games')] class extends Componen
     }
 }; ?>
 
-<div class="max-w-[105rem] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-6 sm:py-8">
+<div class="max-w-[105rem] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-6 sm:py-8 min-h-[calc(100vh-3.5rem)] flex flex-col">
     <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 mb-6 border-b border-white/10">
         <div>
             <p class="fx-kicker mb-1">Match Control</p>
@@ -118,12 +119,59 @@ new #[Layout('components.layouts.app')] #[Title('Games')] class extends Componen
     @endif
 
     @if($games->isEmpty())
-        <div class="fx-card p-10 text-center">
-            <p class="fx-kicker mb-2">No Matches Found</p>
-            <p class="text-slate-300 text-sm mb-5">Create a game to generate a join code and configure rounds.</p>
-            <button wire:click="createGame" class="fx-btn fx-btn-primary">
-                + Create First Game
-            </button>
+        <div class="flex-1 flex items-center justify-center py-8">
+            <div class="w-full max-w-4xl space-y-5">
+                <div class="fx-card p-7 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+                    <div class="space-y-2 max-w-lg">
+                        <span class="fx-badge bg-signal/10 text-signal border border-signal/35">Host Console</span>
+                        <h2 class="fx-display text-3xl sm:text-4xl text-white leading-none pt-1">Ready to Run a Match?</h2>
+                        <p class="text-sm text-slate-300 leading-relaxed">
+                            Create a game to generate a live 6-character join code, pick your Top-10 categories, and launch the presentation board on any TV.
+                        </p>
+                    </div>
+                    <button wire:click="createGame" class="fx-btn fx-btn-primary !px-6 !py-3.5 !text-sm shrink-0">
+                        + Create First Game &rarr;
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <a href="{{ route('categories.index') }}" class="fx-card p-5 hover:border-white/25 transition flex flex-col justify-between gap-4 group">
+                        <div class="space-y-1.5">
+                            <div class="flex items-center justify-between">
+                                <span class="fx-kicker text-signal">01 · Library</span>
+                                <span class="fx-tabular text-xs font-bold {{ $categoryCount > 0 ? 'text-safe' : 'text-gold' }}">{{ $categoryCount }} ready</span>
+                            </div>
+                            <h3 class="fx-display text-xl text-white">Category Deck</h3>
+                            <p class="text-xs text-slate-400 leading-relaxed">
+                                {{ $categoryCount > 0 ? 'Browse, edit, or add custom Top-10 + Friction lists.' : 'Import the 75-category Starter Pack or build your own lists.' }}
+                            </p>
+                        </div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-signal group-hover:text-white transition">Open Categories &rarr;</span>
+                    </a>
+
+                    <div class="fx-card p-5 flex flex-col justify-between gap-4">
+                        <div class="space-y-1.5">
+                            <span class="fx-kicker text-slate-400">02 · Lobby</span>
+                            <h3 class="fx-display text-xl text-white">Players Join Live</h3>
+                            <p class="text-xs text-slate-400 leading-relaxed">
+                                Players scan the QR code or enter the room code on their phone—no account needed.
+                            </p>
+                        </div>
+                        <span class="fx-tabular text-[11px] text-slate-500">Supports 1–12+ players</span>
+                    </div>
+
+                    <a href="{{ route('rules') }}" class="fx-card p-5 hover:border-white/25 transition flex flex-col justify-between gap-4 group">
+                        <div class="space-y-1.5">
+                            <span class="fx-kicker text-slate-400">03 · Broadcast</span>
+                            <h3 class="fx-display text-xl text-white">Present &amp; Play</h3>
+                            <p class="text-xs text-slate-400 leading-relaxed">
+                                Put the Presentation tab on a TV or monitor while you run rounds from your host device.
+                            </p>
+                        </div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-300 group-hover:text-white transition">Review Rules &rarr;</span>
+                    </a>
+                </div>
+            </div>
         </div>
     @else
         <div class="fx-card overflow-hidden">

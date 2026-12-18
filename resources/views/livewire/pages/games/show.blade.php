@@ -29,6 +29,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
     public int $doublesPerPlayer;
     public int $maxAnswersPerCategory;
     public int $thinkingTime;
+    public int $turnTime;
 
     public bool $showAdvanced = false;
 
@@ -65,7 +66,8 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
         $this->doubleMultiplier = $game->double_multiplier;
         $this->doublesPerPlayer = $game->doubles_per_player;
         $this->maxAnswersPerCategory = $game->max_answers_per_category;
-        $this->thinkingTime = $game->thinking_time ?? 30;
+        $this->thinkingTime = $game->thinking_time ?? 60;
+        $this->turnTime = $game->turn_time ?? 15;
 
         $this->fixPlayerPositions();
 
@@ -87,8 +89,10 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
         if (in_array($property, [
             'topAnswersCount', 'frictionPenalty', 'notOnListPenalty', 
             'roundsPerPlayer', 'doubleMultiplier', 'doublesPerPlayer', 
-            'maxAnswersPerCategory', 'thinkingTime'
+            'maxAnswersPerCategory', 'thinkingTime', 'turnTime'
         ])) {
+            $this->thinkingTime = max(0, min(180, (int) $this->thinkingTime));
+            $this->turnTime = max(0, min(120, (int) $this->turnTime));
             $this->persistScoringSettings();
         }
     }
@@ -102,7 +106,8 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
             'notOnListPenalty' => [-20, 0],
             'roundsPerPlayer' => [1, 10],
             'doublesPerPlayer' => [0, 5],
-            'thinkingTime' => [10, 90],
+            'thinkingTime' => [0, 180],
+            'turnTime' => [0, 120],
         ];
 
         if (!isset($bounds[$property])) {
@@ -125,6 +130,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
             'doubles_per_player' => $this->doublesPerPlayer,
             'max_answers_per_category' => $this->maxAnswersPerCategory,
             'thinking_time' => $this->thinkingTime,
+            'turn_time' => $this->turnTime,
         ]);
 
         $this->game->recalculateFromPlayers();
@@ -507,7 +513,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
         $this->game->update(['current_round' => 1]);
         $this->game->refresh();
         $this->getStateMachine()->startGame();
-        $this->redirect(route('games.control', $this->game), navigate: true);
+        $this->redirect(route('games.control', $this->game));
     }
 
     public function resetGame(): void
@@ -524,12 +530,12 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
     }
 }; ?>
 
-<div class="max-w-[105rem] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-5 sm:py-6" wire:poll.3s="refreshPlayerStatus">
+<div class="max-w-[105rem] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-5 sm:py-6 lg:min-h-[calc(100vh-3.5rem)] lg:flex lg:flex-col lg:justify-center" wire:poll.3s="refreshPlayerStatus">
     @php
         $assignedRoundsCount = collect(range(1, max($effectiveTotalRounds, 1)))
             ->filter(fn($idx) => !empty($roundCategories[$idx]))
             ->count();
-        $baseUrl = request()->getSchemeAndHttpHost();
+        $baseUrl = join_base_url();
         $joinUrl = $baseUrl . '/join';
         $fullJoinUrl = $game->join_code ? $baseUrl . '/join/' . $game->join_code : $joinUrl;
         $usedPlayerColors = $activePlayers->pluck('color')->map(fn($c) => strtoupper($c))->all();
@@ -544,11 +550,14 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
     <!-- Compact Page Header -->
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 mb-5 border-b border-white/10">
         <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-2 mb-1.5">
-                <a href="{{ route('games.index') }}" class="fx-kicker hover:text-white transition inline-flex items-center gap-1">
-                    &larr; Games
+            <div class="flex flex-wrap items-center gap-2 mb-2">
+                <a href="{{ route('games.index') }}"
+                   class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-elev border border-white/12 hover:border-white/30 text-[11px] fx-tabular font-bold uppercase tracking-wider text-slate-300 hover:text-white transition">
+                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15 19l-7-7 7-7"/>
+                    </svg>
+                    <span>Games</span>
                 </a>
-                <span class="text-slate-700">/</span>
                 <span class="fx-badge border
                     @switch($game->status)
                         @case('draft') bg-surface-elev text-slate-400 border-white/10 @break
@@ -577,8 +586,8 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                        type="text"
                        wire:model.live.debounce.500ms="gameName"
                        x-model="name"
-                       class="bg-transparent border-0 focus:ring-0 focus:outline-none p-0 fx-display text-2xl sm:text-3xl text-white leading-tight w-full min-w-0 placeholder:text-slate-500"
-                       placeholder="ENTER GAME NAME...">
+                       class="bg-transparent border-0 focus:ring-0 focus:outline-none p-0 font-display font-extrabold tracking-tight text-2xl sm:text-3xl text-white leading-tight w-full min-w-0 placeholder:text-slate-500"
+                       placeholder="Enter game name...">
                 <button type="button"
                         @click="$refs.gameNameInput.focus(); $refs.gameNameInput.select()"
                         class="text-slate-400 group-hover:text-white group-focus-within:text-signal transition shrink-0 cursor-pointer"
@@ -682,24 +691,72 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
 
             <!-- Docked Lobby Join & QR Card -->
             @if($game->join_code)
-                <div class="mt-auto pt-4 border-t border-white/10" x-data="{ copied: false }">
-                    <div class="fx-subcard p-3 flex items-center gap-3">
-                        <div class="bg-white p-1.5 rounded-md shrink-0">
-                            <img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data={{ urlencode($fullJoinUrl) }}"
-                                 alt="Join QR Code"
-                                 class="w-16 h-16 block">
+                <div class="mt-auto pt-4 border-t border-white/10"
+                     x-data="{
+                         copied: false,
+                         copyError: false,
+                         timer: null,
+                         async copyLink(text) {
+                             clearTimeout(this.timer);
+                             this.copyError = false;
+                             let ok = false;
+                             if (window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText) {
+                                 try {
+                                     await navigator.clipboard.writeText(text);
+                                     ok = true;
+                                 } catch (e) {
+                                     ok = false;
+                                 }
+                             }
+                             if (!ok) {
+                                 try {
+                                     const ta = document.createElement('textarea');
+                                     ta.value = text;
+                                     ta.setAttribute('readonly', '');
+                                     ta.style.position = 'fixed';
+                                     ta.style.top = '0';
+                                     ta.style.left = '-9999px';
+                                     ta.style.opacity = '0';
+                                     document.body.appendChild(ta);
+                                     ta.focus();
+                                     ta.select();
+                                     ta.setSelectionRange(0, text.length);
+                                     ok = document.execCommand('copy');
+                                     document.body.removeChild(ta);
+                                 } catch (e) {
+                                     ok = false;
+                                 }
+                             }
+                             if (ok) {
+                                 this.copied = true;
+                                 this.timer = setTimeout(() => this.copied = false, 1800);
+                             } else {
+                                 this.copyError = true;
+                                 this.timer = setTimeout(() => this.copyError = false, 2400);
+                             }
+                         }
+                     }">
+                    <div class="fx-subcard p-3 space-y-2.5">
+                        <div class="flex items-center gap-3">
+                            <div class="bg-white p-1.5 rounded-md shrink-0">
+                                <img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data={{ urlencode($fullJoinUrl) }}"
+                                     alt="Join QR Code"
+                                     class="w-16 h-16 block">
+                            </div>
+                            <div class="min-w-0 flex-1 space-y-1">
+                                <p class="fx-kicker !text-[9px]">Player Join Code</p>
+                                <p class="fx-tabular text-xl font-extrabold tracking-[0.14em] text-white leading-none">{{ $game->join_code }}</p>
+                                <button type="button"
+                                        data-join-url="{{ $fullJoinUrl }}"
+                                        @click="copyLink($el.dataset.joinUrl)"
+                                        class="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-signal hover:text-white transition cursor-pointer pt-1">
+                                    <span x-show="!copied && !copyError">Copy Direct Link &rarr;</span>
+                                    <span x-show="copied" x-cloak class="text-safe">Copied!</span>
+                                    <span x-show="copyError" x-cloak class="text-friction">Copy Failed</span>
+                                </button>
+                            </div>
                         </div>
-                        <div class="min-w-0 flex-1 space-y-1">
-                            <p class="fx-kicker !text-[9px]">Player Join Code</p>
-                            <p class="fx-tabular text-xl font-extrabold tracking-[0.14em] text-white leading-none">{{ $game->join_code }}</p>
-                            <p class="fx-tabular text-[11px] text-slate-400 truncate">{{ $joinUrl }}</p>
-                            <button type="button"
-                                    @click="navigator.clipboard?.writeText('{{ $fullJoinUrl }}'); copied = true; setTimeout(() => copied = false, 1800)"
-                                    class="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-signal hover:text-white transition cursor-pointer pt-0.5">
-                                <span x-show="!copied">Copy Direct Link &rarr;</span>
-                                <span x-show="copied" x-cloak class="text-safe">Copied!</span>
-                            </button>
-                        </div>
+                        <p class="fx-tabular text-[11px] text-slate-400 break-all select-all pt-2 border-t border-white/10 leading-snug">{{ $fullJoinUrl }}</p>
                     </div>
                 </div>
             @endif
@@ -862,14 +919,37 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                 </div>
             </div>
 
+            <!-- Top Answers + Live Friction Split -->
+            <div class="fx-subcard p-3 space-y-2">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <span class="text-[11px] font-medium text-slate-400 block">Top Answers</span>
+                        <span class="fx-tabular text-[11px] text-slate-500">
+                            #1–#{{ $topAnswersCount }} safe · <span class="text-friction">#{{ $topAnswersCount + 1 }}–#{{ $maxAnswersPerCategory }} friction</span>
+                        </span>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button"
+                                wire:click="adjustSetting('topAnswersCount', -1)"
+                                class="fx-stepper-btn"
+                                aria-label="Decrease Top Answers">&minus;</button>
+                        <input type="number"
+                               wire:model.live="topAnswersCount"
+                               class="fx-no-spin bg-transparent border-0 p-0 fx-tabular text-xl font-extrabold text-safe text-center focus:ring-0 focus:outline-none w-9">
+                        <button type="button"
+                                wire:click="adjustSetting('topAnswersCount', 1)"
+                                class="fx-stepper-btn"
+                                aria-label="Increase Top Answers">+</button>
+                    </div>
+                </div>
+            </div>
+
             @php
                 $scoringTiles = [
-                    ['prop' => 'topAnswersCount', 'label' => 'Top Answers', 'color' => 'text-safe', 'step' => 1],
-                    ['prop' => 'doubleMultiplier', 'label' => 'Double Mult', 'color' => 'text-gold', 'step' => 1],
                     ['prop' => 'frictionPenalty', 'label' => 'Friction Penalty', 'color' => 'text-friction', 'step' => 1],
                     ['prop' => 'notOnListPenalty', 'label' => 'Off-List Penalty', 'color' => 'text-friction', 'step' => 1],
+                    ['prop' => 'doubleMultiplier', 'label' => 'Double Mult', 'color' => 'text-gold', 'step' => 1],
                     ['prop' => 'doublesPerPlayer', 'label' => 'Doubles / Player', 'color' => 'text-gold', 'step' => 1],
-                    ['prop' => 'thinkingTime', 'label' => 'Think Timer (s)', 'color' => 'text-white', 'step' => 5],
                 ];
             @endphp
 
@@ -894,9 +974,46 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                 @endforeach
             </div>
 
-            <div class="fx-friction-card p-3.5 text-xs text-slate-200 leading-relaxed">
-                <span class="fx-kicker !text-friction block mb-1">Friction Zone</span>
-                Answers #1–#{{ $topAnswersCount }} score their rank. Ranks #{{ $topAnswersCount + 1 }}–#15 trigger <strong class="text-white">{{ $frictionPenalty }} pts</strong>.
+            <!-- Customizable Turn Timers -->
+            <div class="pt-3 border-t border-white/10 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="fx-kicker">Turn Timers</span>
+                    <span class="fx-tabular text-[10px] text-slate-400">0 = Off · Timeout {{ $notOnListPenalty }} pts</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="fx-subcard p-3 flex flex-col gap-2">
+                        <span class="text-[11px] font-medium text-slate-400">First Player</span>
+                        <div class="flex items-center justify-between gap-1.5">
+                            <button type="button"
+                                    wire:click="adjustSetting('thinkingTime', -5)"
+                                    class="fx-stepper-btn shrink-0"
+                                    aria-label="Decrease First Player Timer">&minus;</button>
+                            <span class="fx-tabular text-lg font-extrabold text-center {{ $thinkingTime > 0 ? 'text-gold' : 'text-slate-500' }} flex-1">
+                                {{ $thinkingTime > 0 ? $thinkingTime . 's' : 'Off' }}
+                            </span>
+                            <button type="button"
+                                    wire:click="adjustSetting('thinkingTime', 5)"
+                                    class="fx-stepper-btn shrink-0"
+                                    aria-label="Increase First Player Timer">+</button>
+                        </div>
+                    </div>
+                    <div class="fx-subcard p-3 flex flex-col gap-2">
+                        <span class="text-[11px] font-medium text-slate-400">Next Players</span>
+                        <div class="flex items-center justify-between gap-1.5">
+                            <button type="button"
+                                    wire:click="adjustSetting('turnTime', -5)"
+                                    class="fx-stepper-btn shrink-0"
+                                    aria-label="Decrease Next Players Timer">&minus;</button>
+                            <span class="fx-tabular text-lg font-extrabold text-center {{ $turnTime > 0 ? 'text-signal' : 'text-slate-500' }} flex-1">
+                                {{ $turnTime > 0 ? $turnTime . 's' : 'Off' }}
+                            </span>
+                            <button type="button"
+                                    wire:click="adjustSetting('turnTime', 5)"
+                                    class="fx-stepper-btn shrink-0"
+                                    aria-label="Increase Next Players Timer">+</button>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <!-- Docked Match Readiness Checklist -->
@@ -1093,59 +1210,67 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
         </div>
     @endif
 
-    <script data-navigate-once>
-        document.addEventListener('livewire:initialized', function() {
-            var gameId = '{{ $game->id }}';
-            var channel = new BroadcastChannel('friction-game-' + gameId);
+    @script
+    <script>
+        let active = true;
+        const gameId = '{{ $game->id }}';
+        const channel = new BroadcastChannel('friction-game-' + gameId);
 
-            Livewire.on('game-reset', function(params) {
-                channel.postMessage({ type: 'reset' });
-            });
-
-            document.addEventListener('game-state-updated', function(event) {
-                var state = event.detail.state || event.detail;
-                channel.postMessage(state);
-            });
-
-            channel.onmessage = function(event) {
-                if (event.data && event.data.type === 'request-state') {
-                    var component = Livewire.all()[0];
-                    if (component && component.$wire.broadcastLobbyState) {
-                        component.$wire.broadcastLobbyState();
-                    }
-                }
-            };
-
-            var echoAttempts = 0;
-            function attachLobbyEcho() {
-                if (window.Echo) {
-                    window.Echo.channel('game.' + gameId)
-                        .listen('.player.joined', function(e) {
-                            var component = Livewire.all()[0];
-                            if (component && component.$wire) {
-                                component.$wire.$refresh().then(function() {
-                                    if (component.$wire.broadcastLobbyState) {
-                                        component.$wire.broadcastLobbyState();
-                                    }
-                                });
-                            }
-                        })
-                        .listen('.player.left', function(e) {
-                            var component = Livewire.all()[0];
-                            if (component && component.$wire) {
-                                component.$wire.$refresh().then(function() {
-                                    if (component.$wire.broadcastLobbyState) {
-                                        component.$wire.broadcastLobbyState();
-                                    }
-                                });
-                            }
-                        });
-                } else if (echoAttempts < 50) {
-                    echoAttempts++;
-                    setTimeout(attachLobbyEcho, 100);
-                }
+        const cleanup = () => {
+            if (!active) return;
+            active = false;
+            try { channel.close(); } catch (e) {}
+            if (window.Echo) {
+                try { window.Echo.leaveChannel('game.' + gameId); } catch (e) {}
             }
-            attachLobbyEcho();
+        };
+
+        document.addEventListener('livewire:navigating', cleanup, { once: true });
+        window.addEventListener('beforeunload', cleanup, { once: true });
+
+        $wire.on('game-reset', () => {
+            if (!active) return;
+            channel.postMessage({ type: 'reset' });
         });
+
+        $wire.on('game-state-updated', (payload) => {
+            if (!active) return;
+            const state = Array.isArray(payload)
+                ? (payload[0]?.state || payload[0])
+                : (payload?.state || payload);
+            if (state) channel.postMessage(state);
+        });
+
+        channel.onmessage = (event) => {
+            if (!active) return;
+            if (event.data && event.data.type === 'request-state') {
+                $wire.broadcastLobbyState();
+            }
+        };
+
+        let echoAttempts = 0;
+        function attachLobbyEcho() {
+            if (!active) return;
+            if (window.Echo) {
+                window.Echo.channel('game.' + gameId)
+                    .listen('.player.joined', () => {
+                        if (!active) return;
+                        $wire.$refresh().then(() => {
+                            if (active) $wire.broadcastLobbyState();
+                        });
+                    })
+                    .listen('.player.left', () => {
+                        if (!active) return;
+                        $wire.$refresh().then(() => {
+                            if (active) $wire.broadcastLobbyState();
+                        });
+                    });
+            } else if (echoAttempts < 50) {
+                echoAttempts++;
+                setTimeout(attachLobbyEcho, 100);
+            }
+        }
+        attachLobbyEcho();
     </script>
+    @endscript
 </div>

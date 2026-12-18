@@ -154,8 +154,11 @@ new #[Layout('components.layouts.app')] #[Title('Edit Category')] class extends 
 
 <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
     <div class="mb-6 pb-4 border-b border-white/10">
-        <a href="{{ route('categories.index') }}" class="fx-kicker hover:text-white transition inline-flex items-center gap-1 mb-2">
-            &larr; Categories
+        <a href="{{ route('categories.index') }}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-elev border border-white/12 hover:border-white/30 text-[11px] fx-tabular font-bold uppercase tracking-wider text-slate-300 hover:text-white transition mb-2.5">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15 19l-7-7 7-7"/>
+            </svg>
+            <span>Categories</span>
         </a>
         <h1 class="fx-display text-3xl text-white leading-none">Edit Category</h1>
     </div>

@@ -50,10 +50,10 @@
         color-scheme: dark;
     }
 
-    /* Proportional scaling on large 1440p/4K desktop windows without bloating laptops or 1080p */
-    @media (min-width: 1680px) and (min-height: 980px) {
+    /* Proportional scaling on large 1080p+/1440p/4K desktop windows without bloating laptops */
+    @media (min-width: 1600px) and (min-height: 860px) {
         html:not(.present-scale) {
-            font-size: clamp(16px, min(1.02vw, 1.72vh), 22px);
+            font-size: clamp(16px, min(1.04vw, 1.85vh), 22px);
         }
     }
 

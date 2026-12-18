@@ -87,10 +87,72 @@ class GameStateMachineTest extends TestCase
         $this->assertEquals(1, $pa1->points_awarded);
         $this->assertEquals(1, $player1->refresh()->total_score);
 
-        // Turn should have advanced to player 2
+        // Turn should have advanced to player 2 with their configured turn_time countdown
         $turnInfo = $stateMachine->getCurrentTurnInfo();
         $this->assertEquals($player2->id, $turnInfo['currentPlayer']->id);
-        $this->assertEquals('countup', $turnInfo['timerMode']);
+        $this->assertEquals('countdown', $turnInfo['timerMode']);
+        $this->assertEquals(15, $turnInfo['turnDuration']);
+    }
+
+    public function test_customizable_timers_support_disabled_mode_and_timeout_auto_advance()
+    {
+        // Untimed mode (0 / 0) disables timers
+        $untimedGame = Game::factory()->create([
+            'current_round' => 1,
+            'status' => GameStatus::Playing->value,
+            'thinking_time' => 0,
+            'turn_time' => 0,
+        ]);
+        Player::factory()->create(['game_id' => $untimedGame->id, 'position' => 1]);
+        Round::factory()->create([
+            'game_id' => $untimedGame->id,
+            'round_number' => 1,
+            'status' => RoundStatus::Intro->value,
+        ]);
+
+        $untimedSm = new GameStateMachine($untimedGame);
+        $untimedSm->startCollecting();
+        $this->assertFalse($untimedGame->refresh()->timer_running);
+        $this->assertEquals('none', $untimedSm->getCurrentTurnInfo()['timerMode']);
+        $this->assertEquals(0, $untimedSm->getCurrentTurnInfo()['turnDuration']);
+
+        // Timed mode auto-advances when elapsed >= turnDuration
+        $game = Game::factory()->create([
+            'current_round' => 1,
+            'status' => GameStatus::Playing->value,
+            'thinking_time' => 30,
+            'turn_time' => 15,
+            'not_on_list_penalty' => -3,
+        ]);
+        $player1 = Player::factory()->create(['game_id' => $game->id, 'position' => 1]);
+        $player2 = Player::factory()->create(['game_id' => $game->id, 'position' => 2]);
+        $round = Round::factory()->create([
+            'game_id' => $game->id,
+            'round_number' => 1,
+            'status' => RoundStatus::Collecting->value,
+        ]);
+
+        // Set timer started 31s ago so Player 1 has timed out
+        $game->update([
+            'timer_running' => true,
+            'timer_started_at' => now()->subSeconds(31),
+        ]);
+
+        $sm = new GameStateMachine($game);
+        $this->assertTrue($sm->checkAndHandleTimeout());
+
+        // Player 1 recorded as Timed Out with -3 penalty
+        $pa1 = PlayerAnswer::where('round_id', $round->id)->where('player_id', $player1->id)->first();
+        $this->assertNotNull($pa1);
+        $this->assertEquals('Timed Out', $pa1->input_text);
+        $this->assertEquals(-3, $pa1->points_awarded);
+        $this->assertEquals(-3, $player1->refresh()->total_score);
+
+        // Turn advanced to Player 2 with a fresh 15s countdown (not yet timed out)
+        $turnInfo = $sm->getCurrentTurnInfo();
+        $this->assertEquals($player2->id, $turnInfo['currentPlayer']->id);
+        $this->assertEquals(15, $turnInfo['turnDuration']);
+        $this->assertFalse($sm->checkAndHandleTimeout());
     }
 
     public function test_reveal_next_increments_slide_and_transitions_to_friction()

@@ -34,7 +34,8 @@ class GameFactory extends Factory
             'double_multiplier' => 2,
             'doubles_per_player' => 1,
             'max_answers_per_category' => 15,
-            'thinking_time' => 30,
+            'thinking_time' => 60,
+            'turn_time' => 15,
         ];
     }
 }

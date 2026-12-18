@@ -31,19 +31,20 @@ new #[Layout('components.layouts.app')] #[Title('Game Master Control')] class ex
         $this->dispatch('game-state-updated', state: $state);
     }
 
-    #[On('echo:game.{game.id},player.answer.submitted')]
+    #[On('echo:game.{game.id},.player.answer.submitted')]
     public function handlePlayerAnswer(array $data): void
     {
         $this->refreshAll();
+        $this->dispatch('gm-sync-answers');
     }
 
-    #[On('echo:game.{game.id},player.joined')]
+    #[On('echo:game.{game.id},.player.joined')]
     public function handlePlayerJoined(array $data): void
     {
         $this->refreshAll();
     }
 
-    #[On('echo:game.{game.id},player.left')]
+    #[On('echo:game.{game.id},.player.left')]
     public function handlePlayerLeft(array $data): void
     {
         $this->refreshAll();
@@ -130,7 +131,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Master Control')] class ex
     public function returnToSetup(): void
     {
         $this->getStateMachine()->returnToSetup();
-        $this->redirect(route('games.show', $this->game), navigate: true);
+        $this->redirect(route('games.show', $this->game));
     }
 
     public function broadcastState(): void
@@ -221,7 +222,8 @@ new #[Layout('components.layouts.app')] #[Title('Game Master Control')] class ex
         </div>
     </header>
 
-    <main class="flex-1 w-full max-w-[105rem] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-4 sm:py-5 grid grid-cols-1 lg:grid-cols-[1fr_20rem] gap-4 sm:gap-5 items-start">
+    <main class="flex-1 w-full max-w-[105rem] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-6 flex flex-col justify-center">
+        <div class="grid grid-cols-1 lg:grid-cols-[1fr_20rem] gap-5 items-stretch">
         <!-- Main Cockpit Column -->
         <div class="min-w-0 space-y-4">
             <div>
@@ -267,8 +269,8 @@ new #[Layout('components.layouts.app')] #[Title('Game Master Control')] class ex
             @endif
         </div>
 
-        <!-- Right Rail: Live Leaderboard -->
-        <aside class="fx-card p-4 lg:sticky lg:top-[4.5rem]">
+        <!-- Right Rail: Live Leaderboard (stretches to match left column height) -->
+        <aside class="fx-card p-4 flex flex-col">
             <div class="flex items-center justify-between mb-3.5">
                 <div>
                     <p class="fx-kicker">Standings</p>
@@ -324,6 +326,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Master Control')] class ex
                 </div>
             @endif
         </aside>
+        </div>
     </main>
 
     <!-- Remove Player Modal -->
@@ -350,28 +353,40 @@ new #[Layout('components.layouts.app')] #[Title('Game Master Control')] class ex
         @endif
     @endif
 
-    <script data-navigate-track>
-        (function() {
-            const gameId = '{{ $game->id }}';
-            const channel = new BroadcastChannel('friction-game-' + gameId);
-            window.frictionChannel = channel;
-            
-            document.addEventListener('game-state-updated', function(event) {
-                const state = event.detail.state || event.detail;
-                channel.postMessage(state);
-            });
+    @script
+    <script>
+        let active = true;
+        const gameId = '{{ $game->id }}';
+        const channel = new BroadcastChannel('friction-game-' + gameId);
+        window.frictionChannel = channel;
 
-            channel.onmessage = function(event) {
-                if (event.data && event.data.type === 'request-state') {
-                    const component = Livewire.all()[0];
-                    if (component) component.$wire.handleBroadcastState();
-                }
-            };
+        const cleanup = () => {
+            if (!active) return;
+            active = false;
+            try { channel.close(); } catch (e) {}
+        };
 
-            setTimeout(function() {
-                const component = Livewire.all()[0];
-                if (component) component.$wire.handleBroadcastState();
-            }, 500);
-        })();
+        document.addEventListener('livewire:navigating', cleanup, { once: true });
+        window.addEventListener('beforeunload', cleanup, { once: true });
+
+        $wire.on('game-state-updated', (payload) => {
+            if (!active) return;
+            const state = Array.isArray(payload)
+                ? (payload[0]?.state || payload[0])
+                : (payload?.state || payload);
+            if (state) channel.postMessage(state);
+        });
+
+        channel.onmessage = (event) => {
+            if (!active) return;
+            if (event.data && event.data.type === 'request-state') {
+                $wire.handleBroadcastState();
+            }
+        };
+
+        setTimeout(() => {
+            if (active) $wire.handleBroadcastState();
+        }, 250);
     </script>
+    @endscript
 </div>

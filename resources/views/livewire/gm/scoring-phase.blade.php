@@ -65,10 +65,10 @@ new class extends Component {
             <span class="fx-badge bg-safe/10 text-safe border border-safe/35">Scores Tallied</span>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+        <div class="flex flex-wrap justify-center gap-3">
             @foreach($players->sortByDesc('total_score')->values() as $index => $player)
                 @php $pa = $playerAnswerMap[$player->id] ?? null; @endphp
-                <div class="fx-subcard p-3.5 {{ $index === 0 ? 'border-gold/50' : '' }}">
+                <div class="fx-subcard p-3.5 min-w-[11rem] flex-1 max-w-[15rem] {{ $index === 0 ? 'border-gold/50' : '' }}">
                     <div class="flex items-center justify-between gap-2 mb-1">
                         <div class="flex items-center gap-2 min-w-0">
                             <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: {{ $player->color }}"></span>

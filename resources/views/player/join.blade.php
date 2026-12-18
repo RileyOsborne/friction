@@ -1,5 +1,5 @@
 <x-layouts.app title="Join Game">
-    <div class="min-h-[calc(100vh-3.5rem)] flex items-center justify-center px-4 py-10">
+    <div class="min-h-[calc(100vh-3.5rem)] flex items-center justify-center px-4 pt-6 pb-16 sm:py-10">
         <div class="w-full max-w-sm fx-card p-6 sm:p-7">
             <div class="text-center mb-6">
                 <x-brand-logo size="text-4xl" />

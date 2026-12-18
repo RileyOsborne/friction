@@ -12,7 +12,7 @@
 
             <div class="bg-surface border border-white/15 rounded-[0.55rem] px-[1.2rem] py-[0.55rem] flex items-center gap-[1rem]">
                 <span class="text-slate-400 font-bold uppercase tracking-[0.12em] text-[0.8rem]">
-                    Join at {{ request()->getHttpHost() }}
+                    Join at {{ preg_replace('#^https?://#', '', join_base_url()) }}
                 </span>
                 <span class="w-px h-[1rem] bg-white/15"></span>
                 <span class="text-white fx-tabular font-extrabold text-[1.35rem] tracking-[0.14em]" id="persistent-join-code">
@@ -94,19 +94,20 @@
 
                 <!-- Turn & Timer Bar -->
                 <div id="current-turn-display" class="hidden flex justify-center">
-                    <!-- Countdown Timer (First Player) -->
+                    <!-- Countdown Timer (Active Player) -->
                     <div id="countdown-timer" class="hidden fx-card border-gold/40 px-[2.4rem] py-[1.2rem] flex items-center gap-[2rem]">
                         <div class="text-left">
-                            <div class="fx-kicker !text-[0.8rem] !text-gold">Thinking Time</div>
+                            <div id="countdown-kicker" class="fx-kicker !text-[0.8rem] !text-gold">Thinking Time</div>
                             <div class="text-[1.5rem] font-bold text-slate-200">
-                                <span id="countdown-player-name" class="text-white font-extrabold">Player</span> answers first
+                                <span id="countdown-player-name" class="text-white font-extrabold">Player</span>
+                                <span id="countdown-action-text">answers first</span>
                             </div>
                         </div>
                         <span class="w-px h-[3.2rem] bg-white/10"></span>
-                        <span id="countdown-display" class="fx-tabular text-[4.2rem] font-extrabold text-gold leading-none">30</span>
+                        <span id="countdown-display" class="fx-tabular text-[4.2rem] font-extrabold text-gold leading-none">60</span>
                     </div>
 
-                    <!-- Countup Timer (Subsequent Players) -->
+                    <!-- Untimed / On The Clock Bar -->
                     <div id="countup-timer" class="hidden fx-card border-signal/40 px-[2.4rem] py-[1.2rem] flex items-center gap-[2rem]">
                         <div class="text-left">
                             <div class="fx-kicker !text-[0.8rem] text-signal">On The Clock</div>
@@ -115,7 +116,7 @@
                             </div>
                         </div>
                         <span class="w-px h-[3.2rem] bg-white/10"></span>
-                        <span id="countup-display" class="fx-tabular text-[3.8rem] font-extrabold text-white leading-none">0s</span>
+                        <span id="countup-display" class="fx-tabular text-[1.4rem] font-extrabold uppercase tracking-wider text-slate-400 leading-none">No Timer</span>
                     </div>
 
                     <!-- All Answered -->
@@ -190,7 +191,7 @@
                     <!-- Join Info Card -->
                     <div class="col-span-6 fx-card p-[2.2rem] flex flex-col items-center justify-between text-center gap-[1.2rem]">
                         @php
-                            $baseUrl = request()->getSchemeAndHttpHost();
+                            $baseUrl = join_base_url();
                             $joinUrl = $baseUrl . '/join';
                             $fullJoinUrl = $game->join_code ? $baseUrl . '/join/' . $game->join_code : null;
                         @endphp
@@ -291,6 +292,7 @@
             'gameId' => $game->id,
             'showRules' => (bool) $game->show_rules,
             'currentRound' => $game->current_round,
+            'totalRounds' => (int) $game->total_rounds,
             'roundStatus' => $currentRound?->status,
             'currentSlide' => $currentRound?->current_slide ?? 0,
             'gameStatus' => $game->status,
@@ -326,6 +328,8 @@
             'timerRunning' => (bool) $game->timer_running,
             'timerStartedAt' => $game->timer_started_at?->timestamp,
             'thinkingTime' => $game->thinking_time,
+            'turnTime' => $game->turn_time ?? 15,
+            'turnDuration' => 0,
             'currentTurnPlayerId' => null,
             'currentTurnPlayerName' => null,
             'currentTurnPlayerColor' => null,
@@ -334,6 +338,8 @@
             'allAnswered' => false,
             'categoryTitle' => $currentRound?->category->title,
             'categoryDescription' => $currentRound?->category->description,
+            'hasFrictionAnswers' => $currentRound ? $currentRound->category->answers->contains(fn($a) => $a->position > $game->top_answers_count) : false,
+            'maxAnswerPosition' => $currentRound ? (int) ($currentRound->category->answers->max('position') ?? 0) : 0,
             'players' => $game->players
                 ->filter(fn($p) => $p->isActive())
                 ->map(fn($p) => [
@@ -471,16 +477,25 @@
                 countdownEl.classList.remove('hidden');
                 currentTimerMode = 'countdown';
 
+                var kickerEl = document.getElementById('countdown-kicker');
+                var actionEl = document.getElementById('countdown-action-text');
                 var nameEl = document.getElementById('countdown-player-name');
                 var displayEl = document.getElementById('countdown-display');
+                var isFirstTurn = state.currentTurnIndex === 0;
 
+                if (kickerEl) {
+                    kickerEl.textContent = isFirstTurn ? 'Thinking Time' : 'On The Clock';
+                }
+                if (actionEl) {
+                    actionEl.textContent = isFirstTurn ? 'answers first' : 'is up';
+                }
                 if (nameEl) {
                     nameEl.textContent = state.currentTurnPlayerName || 'Player';
                     nameEl.style.color = state.currentTurnPlayerColor || '#FFFFFF';
                 }
 
-                var thinkingTime = state.thinkingTime || 30;
-                var timerEndTime = state.timerStartedAt + thinkingTime;
+                var duration = state.turnDuration || (isFirstTurn ? (state.thinkingTime || 60) : (state.turnTime || 15));
+                var timerEndTime = state.timerStartedAt + duration;
 
                 function updateCountdown() {
                     var nowSec = Math.floor(Date.now() / 1000);
@@ -497,46 +512,17 @@
                 }
 
                 updateCountdown();
-                timerInterval = setInterval(updateCountdown, 1000);
-            } else if (state.timerMode === 'countup' && state.timerRunning && state.timerStartedAt) {
-                countupEl.classList.remove('hidden');
-                currentTimerMode = 'countup';
-
-                var nameEl = document.getElementById('countup-player-name');
-                var displayEl = document.getElementById('countup-display');
-
-                if (nameEl) {
-                    nameEl.textContent = state.currentTurnPlayerName || 'Player';
-                    nameEl.style.color = state.currentTurnPlayerColor || '#FFFFFF';
-                }
-
-                function updateCountup() {
-                    var nowSec = Math.floor(Date.now() / 1000);
-                    var elapsed = Math.max(0, nowSec - state.timerStartedAt);
-                    if (displayEl) {
-                        displayEl.textContent = elapsed + 's';
-                        displayEl.classList.remove('text-white', 'text-gold', 'text-friction');
-                        if (elapsed >= 20) {
-                            displayEl.classList.add('text-friction');
-                        } else if (elapsed >= 10) {
-                            displayEl.classList.add('text-gold');
-                        } else {
-                            displayEl.classList.add('text-white');
-                        }
-                    }
-                }
-
-                updateCountup();
-                timerInterval = setInterval(updateCountup, 1000);
+                timerInterval = setInterval(updateCountdown, 500);
             } else if (state.currentTurnPlayerName) {
                 countupEl.classList.remove('hidden');
+                currentTimerMode = 'none';
                 var nameEl = document.getElementById('countup-player-name');
                 var displayEl = document.getElementById('countup-display');
                 if (nameEl) {
                     nameEl.textContent = state.currentTurnPlayerName;
                     nameEl.style.color = state.currentTurnPlayerColor || '#FFFFFF';
                 }
-                if (displayEl) displayEl.textContent = '0s';
+                if (displayEl) displayEl.textContent = 'No Timer';
             } else {
                 container.classList.add('hidden');
                 if (promptEl) promptEl.classList.remove('hidden');
@@ -568,12 +554,20 @@
                 var contrastColor = getContrastColor(player.color);
 
                 if (collected) {
-                    return '<div class="w-[20.5rem] min-h-[10.5rem] fx-card p-[1.25rem] flex flex-col justify-between gap-[0.8rem] border-white/20">' +
+                    var isTimedOut = collected.answerText === 'Timed Out';
+                    var cardClasses = isTimedOut
+                        ? 'border-friction/55 bg-[#2a1219]'
+                        : 'border-white/20';
+                    var badgeHtml = isTimedOut
+                        ? '<span class="fx-tabular text-[0.8rem] font-bold text-friction">TIMED OUT</span>'
+                        : '<span class="fx-tabular text-[0.8rem] font-bold text-safe">LOCKED</span>';
+                    var textClass = isTimedOut ? 'text-friction/90' : 'text-white';
+                    return '<div class="w-[20.5rem] min-h-[10.5rem] fx-card p-[1.25rem] flex flex-col justify-between gap-[0.8rem] ' + cardClasses + '">' +
                         '<div class="flex items-center justify-between">' +
                             '<span class="px-[0.65rem] py-[0.2rem] rounded-[0.35rem] text-[0.9rem] font-extrabold uppercase tracking-wide" style="background-color:' + player.color + ';color:' + contrastColor + '">' + player.name + '</span>' +
-                            '<span class="fx-tabular text-[0.8rem] font-bold text-safe">LOCKED</span>' +
+                            badgeHtml +
                         '</div>' +
-                        '<div class="text-[1.7rem] font-extrabold text-white leading-tight break-words">' + collected.answerText + '</div>' +
+                        '<div class="text-[1.7rem] font-extrabold ' + textClass + ' leading-tight break-words">' + collected.answerText + '</div>' +
                         '<div class="fx-tabular text-[0.75rem] text-slate-400">Turn #' + (index + 1) + '</div>' +
                     '</div>';
                 } else {
@@ -599,25 +593,27 @@
             maxAnswersPerCategory: 15
         };
 
-        function renderRevealGrid(category, revealedAnswers, currentSlide) {
+        function renderRevealGrid(category, revealedAnswers, currentSlide, state) {
             var revealedMap = {};
             revealedAnswers.forEach(function(ra) { revealedMap[ra.position] = ra; });
 
             var topCount = currentConfig.topAnswersCount;
             var maxAnswers = currentConfig.maxAnswersPerCategory;
             var doubleMultiplier = currentConfig.doubleMultiplier;
+            var categoryAnswers = (category && category.answers) ? category.answers : null;
 
             // Top 10: Uniform default matte card contrast; visual pull comes from
             // solid card-face + filled rank badge vs. hatched card-back, latest-reveal top bar, and player-color bottom accent
             var top10Html = '';
             for (var i = 1; i <= topCount; i++) {
-                var answer = category.answers.find(function(a) { return a.position === i; });
+                var fallbackAnswer = categoryAnswers ? categoryAnswers.find(function(a) { return a.position === i; }) : null;
                 var revealed = revealedMap[i];
+                var cardData = revealed || fallbackAnswer;
                 var isRevealed = i <= currentSlide;
                 var isLatest = i === currentSlide;
 
-                if (answer) {
-                    if (isRevealed) {
+                if (cardData || !categoryAnswers) {
+                    if (isRevealed && cardData) {
                         var hasPlayers = revealed && revealed.players && revealed.players.length > 0;
                         var playersHtml = '';
                         var playerAccentBar = '';
@@ -639,22 +635,16 @@
                             playersHtml = '<div class="min-h-[1.5rem]"></div>';
                         }
 
-                        var latestBadge = isLatest
-                            ? '<span class="fx-tabular text-[0.68rem] font-extrabold uppercase tracking-[0.12em] text-signal">● New</span>'
-                            : '';
                         var tileBorder = isLatest ? 'border-white/35 animate-card-reveal' : 'border-white/20';
 
                         top10Html += '<div class="relative overflow-hidden rounded-[0.55rem] bg-surface border p-[1.05rem] min-h-[8.2rem] flex flex-col justify-between ' + tileBorder + '">' +
                             '<div class="flex items-center justify-between gap-[0.4rem]">' +
-                                '<div class="flex items-center gap-[0.5rem]">' +
-                                    '<span class="fx-tabular text-[0.9rem] font-extrabold px-[0.5rem] py-[0.1rem] rounded-[0.3rem] bg-white text-canvas">#' + i + '</span>' +
-                                    latestBadge +
-                                '</div>' +
-                                '<span class="fx-tabular text-[0.95rem] font-extrabold px-[0.45rem] py-[0.1rem] rounded-[0.3rem] bg-safe/15 text-safe border border-safe/35">+' + answer.points + '</span>' +
+                                '<span class="fx-tabular text-[0.9rem] font-extrabold px-[0.5rem] py-[0.1rem] rounded-[0.3rem] bg-white text-canvas">#' + i + '</span>' +
+                                '<span class="fx-tabular text-[0.95rem] font-extrabold px-[0.45rem] py-[0.1rem] rounded-[0.3rem] bg-safe/15 text-safe border border-safe/35">+' + cardData.points + '</span>' +
                             '</div>' +
                             '<div>' +
-                                '<div class="text-[1.45rem] font-bold text-white leading-snug">' + answer.text + '</div>' +
-                                (answer.stat ? '<div class="fx-tabular text-[0.82rem] text-slate-400 mt-[0.15rem]">' + answer.stat + '</div>' : '') +
+                                '<div class="text-[1.45rem] font-bold text-white leading-snug">' + cardData.text + '</div>' +
+                                (cardData.stat ? '<div class="fx-tabular text-[0.82rem] text-slate-400 mt-[0.15rem]">' + cardData.stat + '</div>' : '') +
                             '</div>' +
                             playersHtml +
                             playerAccentBar +
@@ -670,20 +660,26 @@
             document.getElementById('reveal-top10').innerHTML = top10Html;
 
             // Friction Zone (#11-#15): Uniform solid matte crimson contrast (hatched card-back vs solid face + filled rank pill)
-            var hasFriction = category.answers.some(function(a) { return a.position > topCount; });
+            var hasFriction = (state && typeof state.hasFrictionAnswers === 'boolean')
+                ? state.hasFrictionAnswers
+                : Boolean(categoryAnswers && categoryAnswers.some(function(a) { return a.position > topCount; }));
+            var maxSlot = (state && state.maxAnswerPosition)
+                ? Math.min(maxAnswers, state.maxAnswerPosition)
+                : maxAnswers;
             var frictionZone = document.getElementById('friction-zone');
 
             if (hasFriction) {
                 frictionZone.classList.remove('hidden');
                 var frictionHtml = '';
-                for (var i = topCount + 1; i <= maxAnswers; i++) {
-                    var answer = category.answers.find(function(a) { return a.position === i; });
+                for (var i = topCount + 1; i <= maxSlot; i++) {
+                    var fallbackAnswer = categoryAnswers ? categoryAnswers.find(function(a) { return a.position === i; }) : null;
                     var revealed = revealedMap[i];
+                    var cardData = revealed || fallbackAnswer;
                     var isRevealed = i <= currentSlide;
                     var isLatest = i === currentSlide;
 
-                    if (answer) {
-                        if (isRevealed) {
+                    if (cardData || !categoryAnswers) {
+                        if (isRevealed && cardData) {
                             var hasPlayers = revealed && revealed.players && revealed.players.length > 0;
                             var playersHtml = '';
                             var playerAccentBar = '';
@@ -705,20 +701,14 @@
                                 playersHtml = '<div class="min-h-[1.4rem]"></div>';
                             }
 
-                            var latestBadge = isLatest
-                                ? '<span class="fx-tabular text-[0.65rem] font-extrabold uppercase tracking-[0.12em] text-white">● New</span>'
-                                : '';
                             var fricTile = isLatest ? 'border-friction/85 animate-card-reveal' : 'border-friction/60';
 
                             frictionHtml += '<div class="relative overflow-hidden rounded-[0.55rem] bg-[#2a1219] border p-[0.95rem] min-h-[6.2rem] flex flex-col justify-between ' + fricTile + '">' +
                                 '<div class="flex items-center justify-between gap-[0.4rem]">' +
-                                    '<div class="flex items-center gap-[0.45rem]">' +
-                                        '<span class="fx-tabular text-[0.85rem] font-extrabold px-[0.45rem] py-[0.1rem] rounded-[0.3rem] bg-friction text-white">#' + i + '</span>' +
-                                        latestBadge +
-                                    '</div>' +
-                                    '<span class="fx-tabular text-[0.9rem] font-extrabold text-friction">' + answer.points + '</span>' +
+                                    '<span class="fx-tabular text-[0.85rem] font-extrabold px-[0.45rem] py-[0.1rem] rounded-[0.3rem] bg-friction text-white">#' + i + '</span>' +
+                                    '<span class="fx-tabular text-[0.9rem] font-extrabold text-friction">' + cardData.points + '</span>' +
                                 '</div>' +
-                                '<div class="text-[1.2rem] font-bold text-white leading-snug">' + answer.text + '</div>' +
+                                '<div class="text-[1.2rem] font-bold text-white leading-snug">' + cardData.text + '</div>' +
                                 playersHtml +
                                 playerAccentBar +
                             '</div>';
@@ -833,9 +823,14 @@
             }
 
             var roundNum = state.currentRound;
-            var category = categories[roundNum] || categories[String(roundNum)];
+            var effectiveTotalRounds = state.totalRounds || totalRounds;
+            var category = categories[roundNum] || categories[String(roundNum)] || null;
+            var catTitle = state.categoryTitle || (category ? category.title : '');
+            var catDescription = (state.categoryDescription !== undefined && state.categoryDescription !== null)
+                ? state.categoryDescription
+                : (category ? (category.description || '') : '');
 
-            if (!category) {
+            if (!catTitle && !category && !state.roundStatus) {
                 showSlide('lobby');
                 if (scoreboardOverlay) scoreboardOverlay.classList.add('hidden');
                 return;
@@ -843,18 +838,18 @@
 
             switch (state.roundStatus) {
                 case 'intro':
-                    if (phaseLabel) phaseLabel.textContent = 'Round ' + state.currentRound + ' of ' + totalRounds + ' · Intro';
-                    document.getElementById('round-number').textContent = 'Round ' + state.currentRound + ' of ' + totalRounds;
-                    document.getElementById('category-title').textContent = category.title;
-                    document.getElementById('category-description').textContent = category.description || '';
+                    if (phaseLabel) phaseLabel.textContent = 'Round ' + state.currentRound + ' of ' + effectiveTotalRounds + ' · Intro';
+                    document.getElementById('round-number').textContent = 'Round ' + state.currentRound + ' of ' + effectiveTotalRounds;
+                    document.getElementById('category-title').textContent = catTitle;
+                    document.getElementById('category-description').textContent = catDescription;
                     showSlide('intro');
                     scoreboardOverlay.classList.add('hidden');
                     break;
 
                 case 'collecting':
-                    if (phaseLabel) phaseLabel.textContent = 'Round ' + state.currentRound + ' of ' + totalRounds + ' · Collecting';
+                    if (phaseLabel) phaseLabel.textContent = 'Round ' + state.currentRound + ' of ' + effectiveTotalRounds + ' · Collecting';
                     document.getElementById('collecting-round').textContent = state.currentRound;
-                    document.getElementById('collecting-category').textContent = category.title;
+                    document.getElementById('collecting-category').textContent = catTitle;
 
                     var turnOrderEl = document.getElementById('turn-order');
                     if (state.turnOrder && state.turnOrder.length > 0) {
@@ -872,16 +867,16 @@
 
                 case 'revealing':
                 case 'friction':
-                    if (phaseLabel) phaseLabel.textContent = 'Round ' + state.currentRound + ' of ' + totalRounds + ' · Reveal';
+                    if (phaseLabel) phaseLabel.textContent = 'Round ' + state.currentRound + ' of ' + effectiveTotalRounds + ' · Reveal';
                     document.getElementById('reveal-round').textContent = state.currentRound;
-                    document.getElementById('reveal-category').textContent = category.title;
-                    renderRevealGrid(category, state.revealedAnswers || [], state.currentSlide);
+                    document.getElementById('reveal-category').textContent = catTitle;
+                    renderRevealGrid(category, state.revealedAnswers || [], state.currentSlide, state);
                     showSlide('reveal');
                     scoreboardOverlay.classList.add('hidden');
                     break;
 
                 case 'scoring':
-                    if (phaseLabel) phaseLabel.textContent = 'Round ' + state.currentRound + ' of ' + totalRounds + ' · Scores';
+                    if (phaseLabel) phaseLabel.textContent = 'Round ' + state.currentRound + ' of ' + effectiveTotalRounds + ' · Scores';
                     showSlide('scores');
                     updateScoreboard(state.players || []);
                     renderScores(state.players || [], 'Round ' + state.currentRound + ' Complete');

@@ -1,5 +1,5 @@
 <x-layouts.app title="Join {{ $game->name }}">
-    <div class="min-h-[calc(100vh-3.5rem)] flex items-center justify-center px-4 py-8">
+    <div class="min-h-[calc(100vh-3.5rem)] flex items-center justify-center px-4 pt-6 pb-16 sm:py-8">
         <div class="w-full max-w-sm fx-card p-6 space-y-5">
             <div class="text-center pb-4 border-b border-white/10">
                 <span class="fx-badge bg-surface-elev text-signal border border-white/10 mb-2">CODE {{ $game->join_code }}</span>

@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $status
  * @property string $join_code
  * @property int $thinking_time
+ * @property int $turn_time
  * @property string $join_mode
  * @property bool $timer_running
  * @property \Illuminate\Support\Carbon|null $timer_started_at
@@ -35,6 +36,11 @@ class Game extends Model
 {
     use HasFactory, HasUlids;
 
+    protected $attributes = [
+        'thinking_time' => 60,
+        'turn_time' => 15,
+    ];
+
     protected $fillable = [
         'user_id',
         'name',
@@ -44,6 +50,7 @@ class Game extends Model
         'status',
         'join_code',
         'thinking_time',
+        'turn_time',
         'join_mode',
         'timer_running',
         'timer_started_at',
@@ -63,6 +70,7 @@ class Game extends Model
         'total_rounds' => 'integer',
         'current_round' => 'integer',
         'thinking_time' => 'integer',
+        'turn_time' => 'integer',
         'timer_running' => 'boolean',
         'timer_started_at' => 'datetime',
         'show_rules' => 'boolean',

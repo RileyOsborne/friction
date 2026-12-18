@@ -12,6 +12,7 @@ use App\Models\Category;
 use App\Services\AnswerMatcher;
 use App\Services\ScoringService;
 use App\DTOs\GameStateDTO;
+use Illuminate\Support\Facades\DB;
 
 class GameStateMachine
 {
@@ -97,7 +98,7 @@ class GameStateMachine
 
     /**
      * Start collecting answers for the current round.
-     * Automatically starts the thinking timer.
+     * Automatically starts the first player's timer when enabled.
      */
     public function startCollecting(): void
     {
@@ -106,11 +107,18 @@ class GameStateMachine
 
         $this->transitionRound($round, RoundStatus::Collecting);
 
-        // Automatically start the thinking timer
-        $this->game->update([
-            'timer_running' => true,
-            'timer_started_at' => now(),
-        ]);
+        $firstPlayerLimit = $this->getTurnTimeLimit(0);
+        if ($firstPlayerLimit > 0) {
+            $this->game->update([
+                'timer_running' => true,
+                'timer_started_at' => now(),
+            ]);
+        } else {
+            $this->game->update([
+                'timer_running' => false,
+                'timer_started_at' => null,
+            ]);
+        }
         $this->game->refresh();
 
         $this->broadcast();
@@ -288,8 +296,18 @@ class GameStateMachine
     }
 
     /**
+     * Get the countdown limit (in seconds) for a turn index (0 = no countdown).
+     */
+    public function getTurnTimeLimit(int $turnIndex): int
+    {
+        return $turnIndex === 0
+            ? max(0, (int) ($this->game->thinking_time ?? 60))
+            : max(0, (int) ($this->game->turn_time ?? 15));
+    }
+
+    /**
      * Get current turn info derived from who has submitted answers.
-     * Returns: [currentPlayer, currentTurnIndex, timerMode, allAnswered]
+     * Returns: [currentPlayer, currentTurnIndex, timerMode, turnDuration, allAnswered]
      */
     public function getCurrentTurnInfo(): array
     {
@@ -299,6 +317,7 @@ class GameStateMachine
                 'currentPlayer' => null,
                 'currentTurnIndex' => null,
                 'timerMode' => null,
+                'turnDuration' => 0,
                 'allAnswered' => false,
             ];
         }
@@ -324,21 +343,22 @@ class GameStateMachine
             }
         }
 
-        // Timer mode: countdown for first player, countup for all others
-        $timerMode = $currentTurnIndex === 0 ? 'countdown' : 'countup';
         $allAnswered = $currentPlayer === null;
+        $turnDuration = $allAnswered ? 0 : $this->getTurnTimeLimit($currentTurnIndex);
+        $timerMode = $allAnswered ? null : ($turnDuration > 0 ? 'countdown' : 'none');
 
         return [
             'currentPlayer' => $currentPlayer,
             'currentTurnIndex' => $currentTurnIndex,
-            'timerMode' => $allAnswered ? null : $timerMode,
+            'timerMode' => $timerMode,
+            'turnDuration' => $turnDuration,
             'allAnswered' => $allAnswered,
         ];
     }
 
     /**
-     * Advance to next turn - called after a player submits.
-     * Resets timer_started_at for countup mode.
+     * Advance to next turn - called after a player submits or times out.
+     * Starts a fresh countdown for the next player when their timer is enabled.
      */
     public function advanceTurn(): void
     {
@@ -346,18 +366,85 @@ class GameStateMachine
         $this->refresh();
         $turnInfo = $this->getCurrentTurnInfo();
 
-        if ($turnInfo['allAnswered']) {
-            // All players have answered, stop timer
+        if ($turnInfo['allAnswered'] || $turnInfo['timerMode'] !== 'countdown') {
             $this->stopTimer();
-        } elseif ($turnInfo['timerMode'] === 'countup') {
-            // Reset timer for countup mode
+        } else {
             $this->game->update([
                 'timer_running' => true,
                 'timer_started_at' => now(),
             ]);
             $this->game->refresh();
         }
-        // For countdown mode (first player), keep existing timer running
+    }
+
+    /**
+     * If the active player's countdown has expired, record a "Timed Out" entry
+     * with the not-on-list penalty and automatically advance to the next player.
+     */
+    public function checkAndHandleTimeout(): bool
+    {
+        $this->refresh();
+        $round = $this->getCurrentRound();
+
+        if (!$round || $round->status !== RoundStatus::Collecting->value) {
+            return false;
+        }
+
+        if (!$this->game->timer_running || !$this->game->timer_started_at) {
+            return false;
+        }
+
+        $turnInfo = $this->getCurrentTurnInfo();
+        if (
+            $turnInfo['allAnswered']
+            || $turnInfo['timerMode'] !== 'countdown'
+            || !$turnInfo['currentPlayer']
+            || $turnInfo['turnDuration'] <= 0
+        ) {
+            return false;
+        }
+
+        $elapsed = now()->timestamp - $this->game->timer_started_at->timestamp;
+        if ($elapsed < $turnInfo['turnDuration']) {
+            return false;
+        }
+
+        $timedOutPlayer = $turnInfo['currentPlayer'];
+
+        $recorded = DB::transaction(function () use ($round, $timedOutPlayer) {
+            $alreadyExists = \App\Models\PlayerAnswer::where('round_id', $round->id)
+                ->where('player_id', $timedOutPlayer->id)
+                ->exists();
+
+            if ($alreadyExists) {
+                return false;
+            }
+
+            $nextOrder = (\App\Models\PlayerAnswer::where('round_id', $round->id)->max('answer_order') ?? 0) + 1;
+
+            \App\Models\PlayerAnswer::create([
+                'round_id' => $round->id,
+                'player_id' => $timedOutPlayer->id,
+                'answer_id' => null,
+                'input_text' => 'Timed Out',
+                'points_awarded' => (int) $this->game->not_on_list_penalty,
+                'was_doubled' => false,
+                'answer_order' => $nextOrder,
+            ]);
+
+            return true;
+        });
+
+        if (!$recorded) {
+            return false;
+        }
+
+        $this->game->refresh();
+        $this->scorer->recalculateScores($this->game);
+        $this->advanceTurn();
+        $this->broadcast();
+
+        return true;
     }
 
     /**

@@ -1,9 +1,9 @@
 <x-layouts.app title="Select Player - {{ $game->name }}">
-    <div class="min-h-[calc(100vh-3.5rem)] flex items-center justify-center px-4 py-8">
+    <div class="min-h-[calc(100vh-3.5rem)] flex items-center justify-center px-4 pt-6 pb-16 sm:py-8">
         <div class="w-full max-w-sm fx-card p-6 space-y-5">
             <div class="text-center pb-4 border-b border-white/10">
                 <span class="fx-badge bg-surface-elev text-signal border border-white/10 mb-2">CODE {{ $game->join_code }}</span>
-                <h1 class="fx-display text-2xl text-white leading-tight">{{ $game->name }}</h1>
+                <h1 class="font-display font-extrabold tracking-tight text-2xl text-white leading-tight">{{ $game->name }}</h1>
                 <p class="text-xs text-slate-400 mt-1">Claim your seat or register as a new player</p>
             </div>
 

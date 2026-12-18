@@ -396,7 +396,7 @@ new #[Layout('components.layouts.app')] #[Title('Categories')] class extends Com
         </div>
     @endif
 
-    <div class="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-5 items-start">
+    <div class="grid grid-cols-1 lg:grid-cols-[16rem_1fr] gap-5 items-start">
         <!-- Topics Sidebar -->
         <aside class="fx-card p-4">
             <div class="flex items-start justify-between gap-2 mb-3">
@@ -484,7 +484,7 @@ new #[Layout('components.layouts.app')] #[Title('Categories')] class extends Com
             </div>
 
             @if($categories->isEmpty())
-                <div class="fx-card p-10 text-center">
+                <div class="fx-card p-10 min-h-[22rem] flex flex-col items-center justify-center text-center">
                     <p class="fx-kicker mb-2">No Categories Found</p>
                     <p class="text-sm text-slate-400 mb-5">Try adjusting your filters or create a new Top-10 category.</p>
                     <div class="flex justify-center gap-3">
