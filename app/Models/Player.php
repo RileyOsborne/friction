@@ -26,6 +26,51 @@ class Player extends Model
 {
     use HasFactory, HasUlids;
 
+    /**
+     * Curated high-contrast TV-legible player colors (hex => display label).
+     */
+    public const COLOR_PALETTE = [
+        '#38BDF8' => 'Sky',
+        '#3B82F6' => 'Cobalt',
+        '#818CF8' => 'Indigo',
+        '#A855F7' => 'Violet',
+        '#EC4899' => 'Magenta',
+        '#F43F5E' => 'Rose',
+        '#EF4444' => 'Crimson',
+        '#F97316' => 'Orange',
+        '#F59E0B' => 'Amber',
+        '#EAB308' => 'Gold',
+        '#84CC16' => 'Lime',
+        '#10B981' => 'Emerald',
+        '#14B8A6' => 'Teal',
+        '#06B6D4' => 'Cyan',
+        '#FB7185' => 'Coral',
+        '#F8FAFC' => 'White',
+    ];
+
+    /**
+     * Pick the first unused color from the palette, falling back to the first swatch.
+     *
+     * @param iterable<string> $usedColors
+     */
+    public static function nextAvailableColor(iterable $usedColors = []): string
+    {
+        $used = [];
+        foreach ($usedColors as $c) {
+            if (is_string($c)) {
+                $used[strtoupper(trim($c))] = true;
+            }
+        }
+
+        foreach (array_keys(self::COLOR_PALETTE) as $hex) {
+            if (!isset($used[strtoupper($hex)])) {
+                return $hex;
+            }
+        }
+
+        return array_key_first(self::COLOR_PALETTE);
+    }
+
     protected $fillable = [
         'game_id',
         'name',

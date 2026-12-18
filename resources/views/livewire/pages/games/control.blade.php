@@ -221,7 +221,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Master Control')] class ex
         </div>
     </header>
 
-    <main class="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 py-4 sm:py-5 grid grid-cols-1 lg:grid-cols-[1fr_290px] gap-4 sm:gap-5 items-start">
+    <main class="flex-1 w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-4 sm:py-5 grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-4 sm:gap-5 items-start">
         <!-- Main Cockpit Column -->
         <div class="min-w-0 space-y-4">
             <div>

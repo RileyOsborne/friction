@@ -8,7 +8,7 @@ new #[Layout('components.layouts.app')] #[Title('Rules')] class extends Componen
     //
 }; ?>
 
-<div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
     <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-white/10">
         <div>
             <p class="fx-kicker mb-1">Official Match Guide</p>

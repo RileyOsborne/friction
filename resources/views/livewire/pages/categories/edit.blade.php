@@ -152,7 +152,7 @@ new #[Layout('components.layouts.app')] #[Title('Edit Category')] class extends 
     }
 }; ?>
 
-<div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
     <div class="mb-6 pb-4 border-b border-white/10">
         <a href="{{ route('categories.index') }}" class="fx-kicker hover:text-white transition inline-flex items-center gap-1 mb-2">
             &larr; Categories

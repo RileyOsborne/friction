@@ -100,7 +100,7 @@ new #[Layout('components.layouts.app')] #[Title('Games')] class extends Componen
     }
 }; ?>
 
-<div class="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+<div class="max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-6 sm:py-8">
     <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 mb-6 border-b border-white/10">
         <div>
             <p class="fx-kicker mb-1">Match Control</p>

@@ -45,12 +45,17 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
 
     public bool $showRandomizeModal = false;
     public bool $showResetModal = false;
+    public bool $showColorModal = false;
+    public ?string $colorTargetPlayerId = null;
 
     public function mount(Game $game): void
     {
         abort_unless($game->user_id === auth()->id(), 403);
         $this->game = $game->load(['players', 'rounds.category']);
         $this->gameName = $game->name;
+        $this->newPlayerColor = Player::nextAvailableColor(
+            $this->game->players->filter(fn($p) => $p->isActive())->pluck('color')
+        );
 
         $this->topAnswersCount = $game->top_answers_count;
         $this->frictionPenalty = $game->friction_penalty;
@@ -281,11 +286,49 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
         $this->game->recalculateFromPlayers();
         $this->newPlayerName = '';
         $this->game->refresh();
+        $this->newPlayerColor = Player::nextAvailableColor(
+            $this->game->players->filter(fn($p) => $p->isActive())->pluck('color')
+        );
         $this->checkReady();
 
         if ($this->game->join_code) {
             $this->broadcastLobbyState();
         }
+    }
+
+    public function openColorModal(?string $playerId = null): void
+    {
+        $this->colorTargetPlayerId = $playerId;
+        $this->showColorModal = true;
+    }
+
+    public function closeColorModal(): void
+    {
+        $this->showColorModal = false;
+        $this->colorTargetPlayerId = null;
+    }
+
+    public function selectColor(string $hex): void
+    {
+        if (!array_key_exists($hex, Player::COLOR_PALETTE)) {
+            $this->closeColorModal();
+            return;
+        }
+
+        if ($this->colorTargetPlayerId) {
+            $player = $this->game->players()->find($this->colorTargetPlayerId);
+            if ($player) {
+                $player->update(['color' => $hex]);
+                $this->game->refresh();
+                if ($this->game->join_code) {
+                    $this->broadcastLobbyState();
+                }
+            }
+        } else {
+            $this->newPlayerColor = $hex;
+        }
+
+        $this->closeColorModal();
     }
 
     public function removePlayer(Player $player): void
@@ -452,11 +495,21 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
     }
 }; ?>
 
-<div class="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6" wire:poll.3s="refreshPlayerStatus">
+<div class="max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-5 sm:py-6" wire:poll.3s="refreshPlayerStatus">
     @php
         $assignedRoundsCount = collect(range(1, max($effectiveTotalRounds, 1)))
             ->filter(fn($idx) => !empty($roundCategories[$idx]))
             ->count();
+        $baseUrl = request()->getSchemeAndHttpHost();
+        $joinUrl = $baseUrl . '/join';
+        $fullJoinUrl = $game->join_code ? $baseUrl . '/join/' . $game->join_code : $joinUrl;
+        $usedPlayerColors = $activePlayers->pluck('color')->map(fn($c) => strtoupper($c))->all();
+        $activeColorModalValue = $colorTargetPlayerId
+            ? strtoupper((string) ($activePlayers->firstWhere('id', $colorTargetPlayerId)?->color ?? ''))
+            : strtoupper($newPlayerColor);
+        $roundsProgressPct = $effectiveTotalRounds > 0
+            ? min(100, (int) round(($assignedRoundsCount / $effectiveTotalRounds) * 100))
+            : 0;
     @endphp
 
     <!-- Compact Page Header -->
@@ -529,9 +582,9 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
         </div>
     </div>
 
-    <!-- 3-Column Balanced Workspace -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <!-- Column 1: Players Roster -->
+    <!-- 3-Column Balanced Broadcast Workspace -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <!-- Column 1: Players Roster + Lobby Join QR -->
         <section class="lg:col-span-4 xl:col-span-3 fx-card p-4 sm:p-5 flex flex-col gap-4">
             <div class="flex items-center justify-between">
                 <div>
@@ -541,7 +594,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                 <span class="fx-tabular text-xs font-bold text-slate-400">{{ $activePlayers->count() }} active</span>
             </div>
 
-            <div class="space-y-2 max-h-[340px] overflow-y-auto pr-1 custom-scrollbar" id="players-list">
+            <div class="space-y-2 max-h-[380px] overflow-y-auto pr-1 custom-scrollbar" id="players-list">
                 @forelse($activePlayers as $player)
                     <div class="fx-subcard px-3 py-2.5 flex items-center justify-between gap-2 group" data-player-id="{{ $player->id }}">
                         <div class="flex items-center gap-2.5 min-w-0">
@@ -550,7 +603,11 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8h16M4 16h16"/>
                                 </svg>
                             </div>
-                            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: {{ $player->color }}"></span>
+                            <button type="button"
+                                    wire:click="openColorModal('{{ $player->id }}')"
+                                    title="Change player color"
+                                    class="w-4 h-4 rounded-full shrink-0 ring-1 ring-white/25 hover:ring-2 hover:ring-white hover:scale-110 transition cursor-pointer"
+                                    style="background-color: {{ $player->color }}"></button>
                             <span class="font-semibold text-sm text-white truncate">{{ $player->name }}</span>
                         </div>
                         <div class="flex items-center gap-2 shrink-0">
@@ -569,7 +626,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                 @empty
                     <div class="py-8 border border-dashed border-white/15 rounded-lg text-center bg-canvas/50">
                         <p class="fx-kicker">No players yet</p>
-                        <p class="text-xs text-slate-500 mt-1">Add manually or share join code</p>
+                        <p class="text-xs text-slate-400 mt-1">Add manually or share the join code below</p>
                     </div>
                 @endforelse
             </div>
@@ -582,17 +639,41 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                            placeholder="Add player name..."
                            class="fx-input flex-1">
 
-                    <div class="relative w-10 h-10 shrink-0" x-data="{ color: @entangle('newPlayerColor') }">
-                        <input type="color" x-model="color" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" title="Pick player color">
-                        <div class="w-full h-full rounded-md border border-white/20 p-1 bg-canvas">
-                            <div class="w-full h-full rounded-sm" :style="`background-color: ${color}`"></div>
-                        </div>
-                    </div>
+                    <button type="button"
+                            wire:click="openColorModal"
+                            title="Pick player color"
+                            class="w-10 h-10 shrink-0 rounded-md border border-white/25 hover:border-white/55 p-1 bg-canvas transition cursor-pointer">
+                        <span class="block w-full h-full rounded-sm" style="background-color: {{ $newPlayerColor }}"></span>
+                    </button>
                 </div>
                 <button wire:click="addPlayer" class="fx-btn fx-btn-primary w-full">
                     + Add Player
                 </button>
             </div>
+
+            <!-- Docked Lobby Join & QR Card -->
+            @if($game->join_code)
+                <div class="mt-auto pt-4 border-t border-white/10" x-data="{ copied: false }">
+                    <div class="fx-subcard p-3 flex items-center gap-3">
+                        <div class="bg-white p-1.5 rounded-md shrink-0">
+                            <img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data={{ urlencode($fullJoinUrl) }}"
+                                 alt="Join QR Code"
+                                 class="w-16 h-16 block">
+                        </div>
+                        <div class="min-w-0 flex-1 space-y-1">
+                            <p class="fx-kicker !text-[9px]">Player Join Code</p>
+                            <p class="fx-tabular text-xl font-extrabold tracking-[0.14em] text-white leading-none">{{ $game->join_code }}</p>
+                            <p class="fx-tabular text-[11px] text-slate-400 truncate">{{ $joinUrl }}</p>
+                            <button type="button"
+                                    @click="navigator.clipboard?.writeText('{{ $fullJoinUrl }}'); copied = true; setTimeout(() => copied = false, 1800)"
+                                    class="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-signal hover:text-white transition cursor-pointer pt-0.5">
+                                <span x-show="!copied">Copy Direct Link &rarr;</span>
+                                <span x-show="copied" x-cloak class="text-safe">Copied!</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            @endif
         </section>
 
         <!-- Column 2: Round Roadmap -->
@@ -634,31 +715,30 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
             </div>
 
             <!-- Rounds List -->
-            <div class="space-y-2 max-h-[380px] overflow-y-auto pr-1 custom-scrollbar">
-                @for($i = 1; $i <= max($effectiveTotalRounds, 4); $i++)
-                    @php
-                        $selectedCategoryId = $roundCategories[$i] ?? null;
-                        $isSkeleton = $i > $effectiveTotalRounds;
-                        $availableCategories = $categories->filter(function($cat) use ($roundCategories, $i, $selectedCategoryId) {
-                            if ($cat->id === $selectedCategoryId) return true;
-                            return !in_array($cat->id, array_values($roundCategories));
-                        });
-                    @endphp
+            <div class="space-y-2.5 flex-1 max-h-[540px] overflow-y-auto pr-1 custom-scrollbar">
+                @if($effectiveTotalRounds === 0)
+                    <div class="h-full min-h-[200px] border border-dashed border-white/15 rounded-lg flex flex-col items-center justify-center text-center p-6 bg-canvas/40">
+                        <p class="fx-kicker mb-1">No Active Rounds Yet</p>
+                        <p class="text-sm text-slate-300 max-w-sm">Add at least one player on the left to generate rounds ({{ $roundsPerPlayer }} rounds per player).</p>
+                    </div>
+                @else
+                    @for($i = 1; $i <= $effectiveTotalRounds; $i++)
+                        @php
+                            $selectedCategoryId = $roundCategories[$i] ?? null;
+                            $availableCategories = $categories->filter(function($cat) use ($roundCategories, $i, $selectedCategoryId) {
+                                if ($cat->id === $selectedCategoryId) return true;
+                                return !in_array($cat->id, array_values($roundCategories));
+                            });
+                        @endphp
 
-                    <div class="grid grid-cols-[2.25rem_1fr_2.25rem] gap-2 items-center {{ $isSkeleton ? 'opacity-25 pointer-events-none' : '' }}">
-                        <div class="h-9 rounded-md flex items-center justify-center fx-tabular text-xs font-bold border {{ $selectedCategoryId ? 'bg-safe/10 border-safe/35 text-safe' : 'bg-canvas border-white/10 text-slate-500' }}">
-                            {{ str_pad((string) $i, 2, '0', STR_PAD_LEFT) }}
-                        </div>
-
-                        @if($isSkeleton)
-                            <div class="h-9 rounded-md border border-dashed border-white/15 bg-canvas/50 flex items-center px-3">
-                                <span class="text-xs text-slate-600">Add more players to unlock</span>
+                        <div class="grid grid-cols-[2.5rem_1fr_2.5rem] gap-2 items-center">
+                            <div class="h-10 rounded-md flex items-center justify-center fx-tabular text-xs font-bold border {{ $selectedCategoryId ? 'bg-safe/10 border-safe/35 text-safe' : 'bg-canvas border-white/12 text-slate-400' }}">
+                                {{ str_pad((string) $i, 2, '0', STR_PAD_LEFT) }}
                             </div>
-                            <div class="h-9 rounded-md border border-white/10 bg-canvas/50"></div>
-                        @else
+
                             <div class="relative min-w-0">
                                 <select wire:change="setRoundCategory({{ $i }}, $event.target.value)"
-                                        class="fx-input !py-2 pr-8 text-sm truncate cursor-pointer appearance-none {{ $selectedCategoryId ? 'border-white/20 text-white' : 'border-dashed border-white/15 text-slate-500' }}">
+                                        class="fx-input !py-2.5 pr-8 text-sm truncate cursor-pointer appearance-none {{ $selectedCategoryId ? 'border-white/20 text-white' : 'border-dashed border-white/18 text-slate-400' }}">
                                     <option value="">Select category...</option>
                                     @foreach($availableCategories as $category)
                                         <option value="{{ $category->id }}" {{ $selectedCategoryId === $category->id ? 'selected' : '' }}>
@@ -667,37 +747,48 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                                     @endforeach
                                     <option value="__new__">+ Create New Category</option>
                                 </select>
-                                <svg class="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <svg class="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
                                 </svg>
                             </div>
 
                             <button wire:click="randomCategory({{ $i }})"
                                     title="Pick random category"
-                                    class="h-9 w-9 fx-btn fx-btn-ghost !p-0">
+                                    class="h-10 w-10 fx-btn fx-btn-ghost !p-0">
                                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <rect x="3" y="3" width="18" height="18" rx="3"/>
                                     <circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/>
                                     <circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/>
                                 </svg>
                             </button>
-                        @endif
-                    </div>
-                @endfor
+                        </div>
+                    @endfor
+
+                    @if($effectiveTotalRounds < 6)
+                        <div class="mt-3 px-3.5 py-2.5 rounded-lg border border-dashed border-white/12 bg-canvas/35 text-xs text-slate-400 flex items-center justify-between gap-2">
+                            <span>Each additional player adds <strong class="text-slate-200">{{ $roundsPerPlayer }} more {{ $roundsPerPlayer === 1 ? 'round' : 'rounds' }}</strong> to the lineup.</span>
+                            <span class="fx-tabular text-slate-500 shrink-0">{{ $totalCategories }} in library</span>
+                        </div>
+                    @endif
+                @endif
             </div>
 
-            <!-- Join URL strip -->
-            <div class="fx-subcard px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div class="text-slate-400">
-                    Join URL: <span class="fx-tabular text-white font-semibold">{{ request()->getSchemeAndHttpHost() }}/join</span>
+            <!-- Lineup Progress Strip -->
+            <div class="mt-auto pt-3.5 border-t border-white/10 space-y-2">
+                <div class="flex items-center justify-between text-xs">
+                    <span class="fx-kicker">Lineup Progress</span>
+                    <span class="fx-tabular font-bold {{ $effectiveTotalRounds > 0 && $assignedRoundsCount >= $effectiveTotalRounds ? 'text-safe' : 'text-slate-300' }}">
+                        {{ $assignedRoundsCount }} / {{ $effectiveTotalRounds }} Assigned
+                    </span>
                 </div>
-                @if($game->join_code)
-                    <span class="fx-tabular font-bold text-signal">{{ $game->join_code }}</span>
-                @endif
+                <div class="h-1.5 w-full rounded-full bg-canvas overflow-hidden border border-white/[0.06]">
+                    <div class="h-full transition-all duration-300 {{ $roundsProgressPct >= 100 ? 'bg-safe' : 'bg-signal' }}"
+                         style="width: {{ $roundsProgressPct }}%"></div>
+                </div>
             </div>
         </section>
 
-        <!-- Column 3: Match Rules & Scoring -->
+        <!-- Column 3: Match Rules & Readiness -->
         <section class="lg:col-span-3 fx-card p-4 sm:p-5 flex flex-col gap-4">
             <div class="flex items-center justify-between">
                 <div>
@@ -749,12 +840,85 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                 </label>
             </div>
 
-            <div class="fx-friction-card p-3 text-xs text-slate-200 leading-relaxed">
+            <div class="fx-friction-card p-3.5 text-xs text-slate-200 leading-relaxed">
                 <span class="fx-kicker !text-friction block mb-1">Friction Zone</span>
                 Answers #1–#{{ $topAnswersCount }} score their rank. Ranks #{{ $topAnswersCount + 1 }}–#15 trigger <strong class="text-white">{{ $frictionPenalty }} pts</strong>.
             </div>
+
+            <!-- Docked Match Readiness Checklist -->
+            <div class="mt-auto pt-4 border-t border-white/10 space-y-2.5">
+                <p class="fx-kicker">Launch Checklist</p>
+                <div class="space-y-2 text-xs">
+                    <div class="flex items-center justify-between gap-2 fx-subcard px-3 py-2">
+                        <span class="flex items-center gap-2 {{ $activePlayers->count() > 0 ? 'text-white' : 'text-slate-400' }}">
+                            <span class="w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold {{ $activePlayers->count() > 0 ? 'bg-safe/20 text-safe' : 'bg-surface border border-white/15 text-slate-500' }}">
+                                {{ $activePlayers->count() > 0 ? '✓' : '1' }}
+                            </span>
+                            Players in lobby
+                        </span>
+                        <span class="fx-tabular font-bold {{ $activePlayers->count() > 0 ? 'text-safe' : 'text-slate-500' }}">{{ $activePlayers->count() }}</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 fx-subcard px-3 py-2">
+                        <span class="flex items-center gap-2 {{ $effectiveTotalRounds > 0 && $assignedRoundsCount >= $effectiveTotalRounds ? 'text-white' : 'text-slate-400' }}">
+                            <span class="w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold {{ $effectiveTotalRounds > 0 && $assignedRoundsCount >= $effectiveTotalRounds ? 'bg-safe/20 text-safe' : 'bg-surface border border-white/15 text-slate-500' }}">
+                                {{ $effectiveTotalRounds > 0 && $assignedRoundsCount >= $effectiveTotalRounds ? '✓' : '2' }}
+                            </span>
+                            Categories assigned
+                        </span>
+                        <span class="fx-tabular font-bold {{ $effectiveTotalRounds > 0 && $assignedRoundsCount >= $effectiveTotalRounds ? 'text-safe' : 'text-slate-500' }}">{{ $assignedRoundsCount }}/{{ $effectiveTotalRounds }}</span>
+                    </div>
+                </div>
+            </div>
         </section>
     </div>
+
+    <!-- Game-Themed 1-Click Color Picker Dialog -->
+    @if($showColorModal)
+        <div class="fixed inset-0 z-[110] flex items-center justify-center p-4"
+             role="dialog"
+             aria-modal="true"
+             aria-label="Choose player color"
+             x-data
+             @keydown.escape.window="$wire.closeColorModal()">
+            <div class="fixed inset-0 bg-black/80" wire:click="closeColorModal"></div>
+            <div class="relative fx-card w-full max-w-xs overflow-hidden">
+                <div class="px-4 py-3 border-b border-white/10 bg-surface-elev flex items-center justify-between">
+                    <div>
+                        <p class="fx-kicker !text-[9px]">{{ $colorTargetPlayerId ? 'Update Roster Color' : 'New Player' }}</p>
+                        <h3 class="fx-display text-lg text-white leading-none mt-0.5">Player Color</h3>
+                    </div>
+                    <button type="button" wire:click="closeColorModal" class="text-slate-400 hover:text-white text-xl leading-none cursor-pointer">&times;</button>
+                </div>
+                <div class="p-4">
+                    <div class="grid grid-cols-4 gap-2.5">
+                        @foreach(\App\Models\Player::COLOR_PALETTE as $hex => $label)
+                            @php
+                                $hexUpper = strtoupper($hex);
+                                $isSelected = $hexUpper === $activeColorModalValue;
+                                $isUsed = in_array($hexUpper, $usedPlayerColors, true) && !$isSelected;
+                            @endphp
+                            <button type="button"
+                                    wire:click="selectColor('{{ $hex }}')"
+                                    title="{{ $label }}{{ $isUsed ? ' (In use)' : '' }}"
+                                    class="relative aspect-square rounded-md border transition cursor-pointer flex items-center justify-center hover:scale-105 {{ $isSelected ? 'border-white ring-2 ring-white ring-offset-2 ring-offset-[#141925]' : 'border-white/20 hover:border-white' }}"
+                                    style="background-color: {{ $hex }}">
+                                @if($isSelected)
+                                    <span class="w-5 h-5 rounded-full bg-canvas/85 text-white flex items-center justify-center">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/>
+                                        </svg>
+                                    </span>
+                                @elseif($isUsed)
+                                    <span class="absolute bottom-1 right-1 w-2 h-2 rounded-full bg-canvas/90 ring-1 ring-white/70"></span>
+                                @endif
+                            </button>
+                        @endforeach
+                    </div>
+                    <p class="text-[11px] text-slate-400 text-center mt-3">Click any color to save</p>
+                </div>
+            </div>
+        </div>
+    @endif
 
     <!-- Create Category Modal (compact & proportional) -->
     @if($showCategoryModal)
