@@ -559,18 +559,18 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
             : 0;
     @endphp
 
-    <!-- Compact Page Header -->
-    <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-3 mb-4">
-        <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-2 mb-1.5">
+    <!-- Compact Page Header (aligned to the 3-column workspace grid) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-end mb-4">
+        <div class="lg:col-span-4 xl:col-span-3 min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5 mb-2">
                 <a href="{{ route('games.index') }}"
-                   class="fx-back-btn">
+                   class="fx-back-btn !px-3">
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15 19l-7-7 7-7"/>
                     </svg>
                     <span>Games</span>
                 </a>
-                <span class="fx-badge border
+                <span class="fx-badge !px-2 border
                     @switch($game->status)
                         @case('draft') bg-surface-elev text-slate-400 border-white/10 @break
                         @case('ready') bg-signal/10 text-signal border-signal/35 @break
@@ -581,16 +581,16 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                     {{ $game->status }}
                 </span>
                 @if($game->join_code)
-                    <span class="fx-badge bg-surface-elev text-white border border-white/15">
-                        CODE: {{ $game->join_code }}
+                    <span class="fx-badge !px-2 bg-surface-elev text-white border border-white/15">
+                        {{ $game->join_code }}
                     </span>
                 @endif
-                <span class="fx-badge bg-surface-elev text-slate-300 border border-white/10">
-                    {{ $assignedRoundsCount }}/{{ $effectiveTotalRounds }} Rounds
+                <span class="fx-badge !px-2 bg-surface-elev text-slate-300 border border-white/10">
+                    {{ $assignedRoundsCount }}/{{ $effectiveTotalRounds }} Rds
                 </span>
             </div>
 
-            <div class="group flex items-center gap-2.5 bg-surface border border-white/15 hover:border-white/30 focus-within:border-signal rounded-lg px-3.5 py-1.5 max-w-md transition"
+            <div class="group flex items-center gap-2.5 bg-surface border border-white/15 hover:border-white/30 focus-within:border-signal rounded-lg px-3.5 py-1.5 w-full transition"
                  x-data="{ name: @entangle('gameName') }">
                 <label for="game-name-input" class="sr-only">Game Name</label>
                 <input id="game-name-input"
@@ -598,7 +598,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                        type="text"
                        wire:model.live.debounce.500ms="gameName"
                        x-model="name"
-                       class="bg-transparent border-0 focus:ring-0 focus:outline-none p-0 font-display font-extrabold tracking-tight text-2xl sm:text-3xl text-white leading-tight w-full min-w-0 placeholder:text-slate-500"
+                       class="bg-transparent border-0 focus:ring-0 focus:outline-none p-0 font-display font-extrabold tracking-tight text-2xl text-white leading-tight w-full min-w-0 placeholder:text-slate-500"
                        placeholder="Enter game name...">
                 <button type="button"
                         @click="$refs.gameNameInput.focus(); $refs.gameNameInput.select()"
@@ -611,7 +611,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
             </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div class="lg:col-span-8 xl:col-span-9 flex flex-wrap items-center lg:justify-end gap-2.5">
             <a href="{{ route('games.present', $game) }}" target="friction-presentation" class="fx-btn fx-btn-primary">
                 Present
             </a>
