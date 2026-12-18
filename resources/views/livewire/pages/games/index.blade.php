@@ -188,8 +188,9 @@ new #[Layout('components.layouts.app')] #[Title('Games')] class extends Componen
                     </thead>
                     <tbody class="divide-y divide-white/[0.06]">
                         @foreach($games as $game)
-                            <tr wire:click="viewGame('{{ $game->id }}')"
-                                class="hover:bg-surface-elev/70 transition group cursor-pointer">
+                            <tr wire:key="game-row-{{ $game->id }}"
+                                wire:click="viewGame('{{ $game->id }}')"
+                                class="hover:bg-surface-elev/70 group cursor-pointer">
                                 <td class="px-5 py-3.5">
                                     <div class="font-semibold text-white text-sm sm:text-base group-hover:text-signal transition">{{ $game->name }}</div>
                                     <div class="fx-tabular text-xs text-slate-500 mt-0.5">{{ $game->join_code }}</div>

@@ -497,35 +497,36 @@ new #[Layout('components.layouts.app')] #[Title('Categories')] class extends Com
             @else
                 <div class="fx-card overflow-hidden">
                     <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse">
-                            <thead class="bg-surface-elev border-b border-white/10">
+                        <table class="w-full text-left border-separate border-spacing-0">
+                            <thead class="bg-surface-elev">
                                 <tr>
-                                    <th class="px-4 py-3 fx-kicker w-[40%]">
+                                    <th class="px-4 py-3 fx-kicker w-[40%] border-b border-white/10">
                                         <button wire:click="sort('title')" class="inline-flex items-center gap-1 hover:text-white transition cursor-pointer">
                                             Title
                                             <svg class="w-3.5 h-3.5 {{ $sortBy === 'title' ? 'text-white' : 'text-slate-600' }} {{ $sortBy === 'title' && $sortDirection === 'desc' ? 'rotate-180' : '' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/></svg>
                                         </button>
                                     </th>
-                                    <th class="px-4 py-3 fx-kicker w-[16%]">
+                                    <th class="px-4 py-3 fx-kicker w-[16%] border-b border-white/10">
                                         <button wire:click="sort('topic')" class="inline-flex items-center gap-1 hover:text-white transition cursor-pointer">
                                             Topic
                                             <svg class="w-3.5 h-3.5 {{ $sortBy === 'topic' ? 'text-white' : 'text-slate-600' }} {{ $sortBy === 'topic' && $sortDirection === 'desc' ? 'rotate-180' : '' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/></svg>
                                         </button>
                                     </th>
-                                    <th class="px-4 py-3 fx-kicker text-center w-[10%]">Base</th>
-                                    <th class="px-4 py-3 fx-kicker text-center w-[10%]">Friction</th>
-                                    <th class="px-4 py-3 fx-kicker text-center w-[10%]">
+                                    <th class="px-4 py-3 fx-kicker text-center w-[10%] border-b border-white/10">Base</th>
+                                    <th class="px-4 py-3 fx-kicker text-center w-[10%] border-b border-white/10">Friction</th>
+                                    <th class="px-4 py-3 fx-kicker text-center w-[10%] border-b border-white/10">
                                         <button wire:click="sort('played_at')" class="inline-flex items-center gap-1 hover:text-white transition cursor-pointer">
                                             Status
                                             <svg class="w-3.5 h-3.5 {{ $sortBy === 'played_at' ? 'text-white' : 'text-slate-600' }} {{ $sortBy === 'played_at' && $sortDirection === 'desc' ? 'rotate-180' : '' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/></svg>
                                         </button>
                                     </th>
-                                    <th class="px-4 py-3 fx-kicker text-right w-[14%]">Actions</th>
+                                    <th class="px-4 py-3 fx-kicker text-right w-[14%] border-b border-white/10">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-white/[0.06] text-sm">
+                            <tbody class="text-sm">
                                 @foreach($categories as $category)
-                                    <tr class="hover:bg-surface-elev/70 transition">
+                                    <tr wire:key="category-row-{{ $category->id }}"
+                                        class="hover:bg-surface-elev/70 [&>td]:border-b [&>td]:border-white/[0.06] last:[&>td]:border-b-0">
                                         <td class="px-4 py-3">
                                             <a href="{{ route('categories.show', $category) }}" class="font-semibold text-white hover:text-signal transition block">
                                                 {{ $category->title }}
