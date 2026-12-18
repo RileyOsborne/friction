@@ -132,8 +132,8 @@
 
                 <p id="collecting-prompt" class="text-center text-[1.6rem] text-signal font-bold">Give your answers now</p>
 
-                <!-- Collected Answers Grid -->
-                <div id="collected-answers" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-[1rem]"></div>
+                <!-- Collected Answers Grid (grows from center for any player count) -->
+                <div id="collected-answers" class="flex flex-wrap justify-center items-stretch gap-[1rem] mx-auto w-full max-w-[108rem]"></div>
             </div>
 
             <!-- Reveal Slide (Top 10 + Friction Zone — zero green/player color clash, matte tiles) -->
@@ -552,29 +552,39 @@
 
             var orderedPlayers = turnOrder && turnOrder.length > 0 ? turnOrder : allPlayers;
 
+            // Balance multi-row layouts symmetrically while growing from center
+            container.classList.remove('max-w-[68rem]', 'max-w-[88rem]', 'max-w-[108rem]');
+            if (orderedPlayers.length === 6) {
+                container.classList.add('max-w-[68rem]');
+            } else if (orderedPlayers.length === 7 || orderedPlayers.length === 8) {
+                container.classList.add('max-w-[88rem]');
+            } else {
+                container.classList.add('max-w-[108rem]');
+            }
+
             container.innerHTML = orderedPlayers.map(function(player, index) {
                 var collected = answerMap[player.id];
                 var isCurrent = player.id === currentTurnPlayerId;
                 var contrastColor = getContrastColor(player.color);
 
                 if (collected) {
-                    return '<div class="fx-card p-[1.25rem] flex flex-col justify-between gap-[0.8rem] border-white/15">' +
+                    return '<div class="w-[20.5rem] min-h-[10.5rem] fx-card p-[1.25rem] flex flex-col justify-between gap-[0.8rem] border-white/20">' +
                         '<div class="flex items-center justify-between">' +
                             '<span class="px-[0.65rem] py-[0.2rem] rounded-[0.35rem] text-[0.9rem] font-extrabold uppercase tracking-wide" style="background-color:' + player.color + ';color:' + contrastColor + '">' + player.name + '</span>' +
                             '<span class="fx-tabular text-[0.8rem] font-bold text-safe">LOCKED</span>' +
                         '</div>' +
                         '<div class="text-[1.7rem] font-extrabold text-white leading-tight break-words">' + collected.answerText + '</div>' +
-                        '<div class="fx-tabular text-[0.75rem] text-slate-500">Turn #' + (index + 1) + '</div>' +
+                        '<div class="fx-tabular text-[0.75rem] text-slate-400">Turn #' + (index + 1) + '</div>' +
                     '</div>';
                 } else {
-                    var borderClass = isCurrent ? 'border-signal bg-signal/[0.06]' : 'border-white/[0.07] opacity-55';
-                    return '<div class="fx-card p-[1.25rem] flex flex-col justify-between gap-[0.8rem] ' + borderClass + '">' +
+                    var borderClass = isCurrent ? 'border-signal bg-signal/[0.07]' : 'border-white/14';
+                    return '<div class="w-[20.5rem] min-h-[10.5rem] fx-card p-[1.25rem] flex flex-col justify-between gap-[0.8rem] ' + borderClass + '">' +
                         '<div class="flex items-center justify-between">' +
                             '<span class="px-[0.65rem] py-[0.2rem] rounded-[0.35rem] text-[0.9rem] font-extrabold uppercase tracking-wide" style="background-color:' + player.color + ';color:' + contrastColor + '">' + player.name + '</span>' +
-                            '<span class="fx-tabular text-[0.8rem] font-bold ' + (isCurrent ? 'text-signal' : 'text-slate-500') + '">' + (isCurrent ? 'UP NOW' : 'WAIT') + '</span>' +
+                            '<span class="fx-tabular text-[0.8rem] font-bold ' + (isCurrent ? 'text-signal' : 'text-slate-400') + '">' + (isCurrent ? 'UP NOW' : 'WAIT') + '</span>' +
                         '</div>' +
-                        '<div class="text-[1.4rem] font-semibold text-slate-500">' + (isCurrent ? 'Thinking...' : 'Waiting...') + '</div>' +
-                        '<div class="fx-tabular text-[0.75rem] text-slate-600">Turn #' + (index + 1) + '</div>' +
+                        '<div class="text-[1.4rem] font-semibold ' + (isCurrent ? 'text-slate-300' : 'text-slate-400') + '">' + (isCurrent ? 'Thinking...' : 'Waiting...') + '</div>' +
+                        '<div class="fx-tabular text-[0.75rem] text-slate-500">Turn #' + (index + 1) + '</div>' +
                     '</div>';
                 }
             }).join('');

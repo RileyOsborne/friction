@@ -58,13 +58,6 @@
                                     <span class="absolute bottom-0 left-0 right-0 h-0.5 bg-friction"></span>
                                 @endif
                             </a>
-                            <a href="{{ route('player.join') }}"
-                               class="relative py-4 transition {{ request()->routeIs('player.*') ? 'text-white' : 'text-slate-400 hover:text-white' }}">
-                                Join
-                                @if(request()->routeIs('player.*'))
-                                    <span class="absolute bottom-0 left-0 right-0 h-0.5 bg-friction"></span>
-                                @endif
-                            </a>
                         </div>
                     </div>
 
@@ -110,7 +103,6 @@
                     <a href="{{ route('categories.index') }}" class="block px-3 py-2 rounded-md text-xs font-bold uppercase tracking-wider {{ request()->routeIs('categories.*') ? 'bg-surface-elev text-white' : 'text-slate-400' }}">Categories</a>
                 @endauth
                 <a href="{{ route('rules') }}" class="block px-3 py-2 rounded-md text-xs font-bold uppercase tracking-wider {{ request()->routeIs('rules') ? 'bg-surface-elev text-white' : 'text-slate-400' }}">Rules</a>
-                <a href="{{ route('player.join') }}" class="block px-3 py-2 rounded-md text-xs font-bold uppercase tracking-wider {{ request()->routeIs('player.*') ? 'bg-surface-elev text-white' : 'text-slate-400' }}">Join Game</a>
 
                 <div class="pt-2 mt-2 border-t border-white/10 flex items-center justify-between px-3">
                     @auth

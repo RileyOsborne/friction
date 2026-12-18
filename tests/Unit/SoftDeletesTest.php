@@ -4,6 +4,8 @@ namespace Tests\Unit;
 
 use App\Models\Topic;
 use App\Models\Category;
+use App\Models\User;
+use Database\Seeders\StarterPackSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -42,5 +44,24 @@ class SoftDeletesTest extends TestCase
 
         // Category should still exist (not soft deleted automatically)
         $this->assertDatabaseHas('categories', ['id' => $category->id, 'deleted_at' => null]);
+    }
+
+    public function test_starter_pack_can_be_removed_and_reimported()
+    {
+        $user = User::factory()->create();
+
+        (new StarterPackSeeder())->run($user->id);
+        $initialCount = $user->categories()->where('is_starter', true)->count();
+        $this->assertGreaterThan(0, $initialCount);
+
+        // Simulate "Remove Starter Pack" (soft delete categories and topics)
+        $user->categories()->where('is_starter', true)->delete();
+        $user->topics()->delete();
+        $this->assertSame(0, $user->categories()->where('is_starter', true)->count());
+
+        // Re-import should restore both topics and categories
+        (new StarterPackSeeder())->run($user->id);
+        $this->assertSame($initialCount, $user->categories()->where('is_starter', true)->count());
+        $this->assertGreaterThan(0, $user->topics()->count());
     }
 }

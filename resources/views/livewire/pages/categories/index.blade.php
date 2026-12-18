@@ -639,19 +639,37 @@ new #[Layout('components.layouts.app')] #[Title('Categories')] class extends Com
     @if($showImportModal)
         <div class="fixed inset-0 z-50 overflow-y-auto" aria-modal="true">
             <div class="flex min-h-screen items-center justify-center p-4">
-                <div class="fixed inset-0 bg-black/75" wire:click="closeModals"></div>
+                <div class="fixed inset-0 bg-black/75" wire:click="closeModals" wire:loading.class="pointer-events-none" wire:target="importStarterPack"></div>
                 <div class="relative fx-card w-full max-w-md overflow-hidden">
                     <div class="px-5 py-3.5 border-b border-white/10 bg-surface-elev flex justify-between items-center">
                         <h3 class="fx-display text-lg text-white">Import Starter Pack</h3>
-                        <button wire:click="closeModals" class="text-slate-400 hover:text-white text-xl leading-none cursor-pointer">&times;</button>
+                        <button wire:click="closeModals" wire:loading.attr="disabled" wire:target="importStarterPack" class="text-slate-400 hover:text-white disabled:opacity-40 text-xl leading-none cursor-pointer">&times;</button>
                     </div>
                     <div class="p-5">
                         <p class="text-sm text-slate-300 mb-5">
                             Add <strong class="text-white">{{ $this->getStarterPackCount() }} ready-to-play categories</strong> across multiple topics to your library?
                         </p>
+
+                        <div wire:loading.flex wire:target="importStarterPack" class="mb-5 items-center gap-3 px-3.5 py-2.5 rounded-lg bg-signal/10 border border-signal/35 text-xs text-signal font-medium">
+                            <svg class="w-4 h-4 animate-spin shrink-0" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                                <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
+                            </svg>
+                            <span>Importing {{ $this->getStarterPackCount() }} categories into your library...</span>
+                        </div>
+
                         <div class="flex justify-end gap-2.5">
-                            <button wire:click="closeModals" class="fx-btn fx-btn-ghost">Cancel</button>
-                            <button wire:click="importStarterPack" wire:click.prefetch="closeModals" class="fx-btn fx-btn-primary">Import</button>
+                            <button type="button" wire:click="closeModals" wire:loading.attr="disabled" wire:target="importStarterPack" class="fx-btn fx-btn-ghost">Cancel</button>
+                            <button type="button" wire:click="importStarterPack" wire:loading.attr="disabled" wire:target="importStarterPack" class="fx-btn fx-btn-primary">
+                                <span wire:loading.remove wire:target="importStarterPack">Import</span>
+                                <span wire:loading.inline-flex wire:target="importStarterPack" class="items-center gap-2">
+                                    <svg class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                                        <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
+                                    </svg>
+                                    Importing...
+                                </span>
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -663,18 +681,36 @@ new #[Layout('components.layouts.app')] #[Title('Categories')] class extends Com
     @if($showRemoveModal)
         <div class="fixed inset-0 z-50 overflow-y-auto" aria-modal="true">
             <div class="flex min-h-screen items-center justify-center p-4">
-                <div class="fixed inset-0 bg-black/75" wire:click="closeModals"></div>
+                <div class="fixed inset-0 bg-black/75" wire:click="closeModals" wire:loading.class="pointer-events-none" wire:target="removeStarterPack"></div>
                 <div class="relative fx-card w-full max-w-md overflow-hidden">
                     <div class="px-5 py-3.5 border-b border-white/10 bg-surface-elev flex justify-between items-center">
                         <h3 class="fx-display text-lg text-friction">Remove Starter Pack</h3>
-                        <button wire:click="closeModals" class="text-slate-400 hover:text-white text-xl leading-none cursor-pointer">&times;</button>
+                        <button wire:click="closeModals" wire:loading.attr="disabled" wire:target="removeStarterPack" class="text-slate-400 hover:text-white disabled:opacity-40 text-xl leading-none cursor-pointer">&times;</button>
                     </div>
                     <div class="p-5">
                         <p class="text-sm text-slate-200 mb-1.5">This removes all starter pack categories from your library.</p>
                         <p class="text-xs text-slate-400 mb-5">You can import them again anytime.</p>
+
+                        <div wire:loading.flex wire:target="removeStarterPack" class="mb-5 items-center gap-3 px-3.5 py-2.5 rounded-lg bg-friction/10 border border-friction/35 text-xs text-friction font-medium">
+                            <svg class="w-4 h-4 animate-spin shrink-0" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                                <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
+                            </svg>
+                            <span>Archiving starter pack categories...</span>
+                        </div>
+
                         <div class="flex justify-end gap-2.5">
-                            <button wire:click="closeModals" class="fx-btn fx-btn-ghost">Cancel</button>
-                            <button wire:click="removeStarterPack" wire:click.prefetch="closeModals" class="fx-btn fx-btn-danger">Remove</button>
+                            <button type="button" wire:click="closeModals" wire:loading.attr="disabled" wire:target="removeStarterPack" class="fx-btn fx-btn-ghost">Cancel</button>
+                            <button type="button" wire:click="removeStarterPack" wire:loading.attr="disabled" wire:target="removeStarterPack" class="fx-btn fx-btn-danger">
+                                <span wire:loading.remove wire:target="removeStarterPack">Remove</span>
+                                <span wire:loading.inline-flex wire:target="removeStarterPack" class="items-center gap-2">
+                                    <svg class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                                        <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
+                                    </svg>
+                                    Removing...
+                                </span>
+                            </button>
                         </div>
                     </div>
                 </div>
