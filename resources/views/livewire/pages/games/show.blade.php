@@ -564,8 +564,8 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
         <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2 mb-1.5">
                 <a href="{{ route('games.index') }}"
-                   class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-elev border border-white/12 hover:border-white/30 text-[11px] fx-tabular font-bold uppercase tracking-wider text-slate-300 hover:text-white transition">
-                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                   class="fx-back-btn">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15 19l-7-7 7-7"/>
                     </svg>
                     <span>Games</span>

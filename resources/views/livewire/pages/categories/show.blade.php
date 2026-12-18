@@ -22,8 +22,8 @@ new #[Layout('components.layouts.app')] class extends Component {
 <div class="max-w-[80rem] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 min-h-[calc(100vh-3.5rem)] flex flex-col justify-center space-y-5">
     <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-white/10">
         <div>
-            <a href="{{ route('categories.index') }}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-elev border border-white/12 hover:border-white/30 text-[11px] fx-tabular font-bold uppercase tracking-wider text-slate-300 hover:text-white transition mb-2.5">
-                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <a href="{{ route('categories.index') }}" class="fx-back-btn mb-3">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15 19l-7-7 7-7"/>
                 </svg>
                 <span>Categories</span>

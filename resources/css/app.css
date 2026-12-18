@@ -235,6 +235,33 @@
         transform: none;
     }
 
+    .fx-back-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4375rem;
+        min-height: 2.125rem;
+        padding: 0.4375rem 0.9375rem;
+        border-radius: 0.5rem;
+        background-color: var(--color-surface-elev);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #e2e8f0;
+        transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+
+    .fx-back-btn:hover {
+        background-color: var(--color-surface-hover);
+        border-color: rgba(255, 255, 255, 0.34);
+        color: #ffffff;
+    }
+
     .fx-btn-primary {
         background-color: var(--color-signal);
         color: #04131d;

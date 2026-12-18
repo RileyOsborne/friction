@@ -27,8 +27,8 @@ new #[Layout('components.layouts.app')] #[Title('Create Game')] class extends Co
 <div class="min-h-[calc(100vh-3.5rem)] flex items-center justify-center px-4 sm:px-6 py-8">
     <div class="w-full max-w-xl">
         <div class="mb-6 pb-4 border-b border-white/10">
-            <a href="{{ route('games.index') }}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-elev border border-white/12 hover:border-white/30 text-[11px] fx-tabular font-bold uppercase tracking-wider text-slate-300 hover:text-white transition mb-3">
-                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <a href="{{ route('games.index') }}" class="fx-back-btn mb-3">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15 19l-7-7 7-7"/>
                 </svg>
                 <span>Games</span>
@@ -38,7 +38,7 @@ new #[Layout('components.layouts.app')] #[Title('Create Game')] class extends Co
 
         <form wire:submit="save" class="fx-card p-6 space-y-5">
             <div>
-                <label class="block fx-kicker mb-1.5">Game Name</label>
+                <label class="block fx-kicker mb-1.5">Game Name <span class="text-friction">*</span></label>
                 <input type="text"
                        wire:model="name"
                        placeholder="Friday Game Night"
