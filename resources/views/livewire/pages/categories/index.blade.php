@@ -394,13 +394,13 @@ new #[Layout('components.layouts.app')] #[Title('Categories')] class extends Com
     }
 }; ?>
 
-<div class="max-w-[105rem] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-6 sm:py-8">
+<div class="max-w-[105rem] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-5">
     @php
         $activePacksCount = collect($packs)->where('is_imported', true)->count();
         $totalPacksCount = count($packs);
     @endphp
 
-    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 mb-6 border-b border-white/10">
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 mb-5 border-b border-white/10">
         <div>
             <p class="fx-kicker mb-1">Content Library</p>
             <h1 class="fx-display text-3xl text-white leading-none">Categories</h1>
@@ -422,14 +422,26 @@ new #[Layout('components.layouts.app')] #[Title('Categories')] class extends Com
     </div>
 
     @if (session('message'))
-        <div class="mb-5 px-4 py-3 rounded-lg bg-safe/10 border border-safe/35 text-safe text-sm font-medium">
-            {{ session('message') }}
+        <div wire:key="flash-msg-{{ md5(session('message')) }}-{{ now()->timestamp }}"
+             x-data="{ show: true }"
+             x-init="setTimeout(() => show = false, 4000)"
+             x-show="show"
+             x-transition.opacity.duration.200ms
+             class="fixed top-16 right-5 z-40 max-w-md flex items-center gap-3 px-4 py-3 rounded-lg bg-surface-elev border border-safe/50 text-safe text-sm font-medium shadow-2xl">
+            <span class="flex-1">{{ session('message') }}</span>
+            <button type="button" @click="show = false" class="text-slate-400 hover:text-white leading-none text-base cursor-pointer">&times;</button>
         </div>
     @endif
 
     @if (session('error'))
-        <div class="mb-5 px-4 py-3 rounded-lg bg-friction/10 border border-friction/35 text-friction text-sm font-medium">
-            {{ session('error') }}
+        <div wire:key="flash-err-{{ md5(session('error')) }}-{{ now()->timestamp }}"
+             x-data="{ show: true }"
+             x-init="setTimeout(() => show = false, 5000)"
+             x-show="show"
+             x-transition.opacity.duration.200ms
+             class="fixed top-16 right-5 z-40 max-w-md flex items-center gap-3 px-4 py-3 rounded-lg bg-surface-elev border border-friction/50 text-friction text-sm font-medium shadow-2xl">
+            <span class="flex-1">{{ session('error') }}</span>
+            <button type="button" @click="show = false" class="text-slate-400 hover:text-white leading-none text-base cursor-pointer">&times;</button>
         </div>
     @endif
 

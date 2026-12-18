@@ -113,8 +113,14 @@ new #[Layout('components.layouts.app')] #[Title('Games')] class extends Componen
     </div>
 
     @if (session('message'))
-        <div class="mb-5 px-4 py-3 rounded-lg bg-safe/10 border border-safe/35 text-safe text-sm font-medium">
-            {{ session('message') }}
+        <div wire:key="flash-game-msg-{{ md5(session('message')) }}-{{ now()->timestamp }}"
+             x-data="{ show: true }"
+             x-init="setTimeout(() => show = false, 4000)"
+             x-show="show"
+             x-transition.opacity.duration.200ms
+             class="fixed top-16 right-5 z-40 max-w-md flex items-center gap-3 px-4 py-3 rounded-lg bg-surface-elev border border-safe/50 text-safe text-sm font-medium shadow-2xl">
+            <span class="flex-1">{{ session('message') }}</span>
+            <button type="button" @click="show = false" class="text-slate-400 hover:text-white leading-none text-base cursor-pointer">&times;</button>
         </div>
     @endif
 
