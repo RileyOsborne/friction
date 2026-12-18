@@ -1,14 +1,12 @@
 <x-layouts.app title="Join Game">
-    <div class="min-h-screen flex items-center justify-center px-4">
-        <div class="w-full max-w-sm">
-            <div class="text-center mb-8">
-                <h1 class="text-5xl font-title tracking-tight">
-                    <span class="inline-flex items-baseline"><span class="text-white">FRIC</span><span class="text-red-500 ml-[0.04em]">TION</span></span>
-                </h1>
-                <p class="text-slate-400 mt-2">Enter the game code to join</p>
+    <div class="min-h-[calc(100vh-3.5rem)] flex items-center justify-center px-4 py-10">
+        <div class="w-full max-w-sm fx-card p-6 sm:p-7">
+            <div class="text-center mb-6">
+                <x-brand-logo size="text-4xl" />
+                <p class="fx-kicker mt-2">Enter 6-Character Join Code</p>
             </div>
 
-            <form method="POST" action="{{ route('player.join.find') }}" class="space-y-6">
+            <form method="POST" action="{{ route('player.join.find') }}" class="space-y-4">
                 @csrf
                 <div>
                     <input type="text"
@@ -17,24 +15,20 @@
                            maxlength="6"
                            autocomplete="off"
                            autofocus
-                           class="w-full text-center text-4xl font-mono tracking-[0.5em] uppercase
-                                  bg-slate-800 border-2 border-slate-600 rounded-xl px-6 py-4
-                                  focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50
-                                  placeholder-slate-600">
+                           class="fx-input text-center text-3xl fx-tabular font-extrabold tracking-[0.26em] uppercase !py-3.5 !px-3">
                     @error('join_code')
-                        <p class="text-red-400 text-center mt-2">{{ $message }}</p>
+                        <p class="text-friction text-xs text-center mt-2 font-medium">{{ $message }}</p>
                     @enderror
                 </div>
 
-                <button type="submit"
-                        class="w-full bg-blue-600 hover:bg-blue-700 py-4 rounded-xl font-bold text-xl transition">
-                    Join Game
+                <button type="submit" class="fx-btn fx-btn-primary w-full !py-3 !text-sm">
+                    Join Game &rarr;
                 </button>
             </form>
 
-            <div class="text-center mt-8">
-                <a href="{{ route('games.index') }}" class="text-slate-500 hover:text-slate-300 text-sm">
-                    Are you the Game Master? Go to dashboard &rarr;
+            <div class="mt-6 pt-5 border-t border-white/10 text-center">
+                <a href="{{ route('games.index') }}" class="text-xs text-slate-400 hover:text-white transition">
+                    Hosting a game? Open dashboard &rarr;
                 </a>
             </div>
         </div>

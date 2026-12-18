@@ -3,9 +3,10 @@
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Title;
 use Livewire\Volt\Component;
 
-new #[Layout('components.layouts.app')] class extends Component {
+new #[Layout('components.layouts.app')] #[Title('Login')] class extends Component {
     public string $username = '';
     public string $password = '';
     public bool $remember = false;
@@ -29,40 +30,39 @@ new #[Layout('components.layouts.app')] class extends Component {
     }
 }; ?>
 
-<div class="max-w-md mx-auto mt-20 px-4">
-    <div class="bg-slate-800 rounded-2xl border border-white/5 p-8 shadow-2xl">
-        <h1 class="text-3xl font-title text-center mb-8 uppercase tracking-wider">Login</h1>
+<div class="min-h-[calc(100vh-3.5rem)] flex items-center justify-center px-4 py-10">
+    <div class="w-full max-w-sm fx-card p-6 sm:p-7">
+        <div class="mb-6">
+            <p class="fx-kicker mb-1">Host Console</p>
+            <h1 class="fx-display text-3xl text-white leading-none">Sign In</h1>
+        </div>
 
-        <form wire:submit="login" class="space-y-6">
+        <form wire:submit="login" class="space-y-4">
             <div>
-                <label for="username" class="block text-sm font-bold uppercase tracking-widest text-slate-400 mb-2">Username</label>
-                <input wire:model="username" type="text" id="username" required autofocus
-                    class="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500 transition">
-                @error('username') <p class="mt-2 text-sm text-red-500">{{ $message }}</p> @enderror
+                <label for="username" class="block fx-kicker mb-1.5">Username</label>
+                <input wire:model="username" type="text" id="username" required autofocus class="fx-input" placeholder="Enter username">
+                @error('username') <p class="mt-1.5 text-xs text-friction font-medium">{{ $message }}</p> @enderror
             </div>
 
             <div>
-                <label for="password" class="block text-sm font-bold uppercase tracking-widest text-slate-400 mb-2">Password</label>
-                <input wire:model="password" type="password" id="password" required
-                    class="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500 transition">
-                @error('password') <p class="mt-2 text-sm text-red-500">{{ $message }}</p> @enderror
+                <label for="password" class="block fx-kicker mb-1.5">Password</label>
+                <input wire:model="password" type="password" id="password" required class="fx-input" placeholder="Enter password">
+                @error('password') <p class="mt-1.5 text-xs text-friction font-medium">{{ $message }}</p> @enderror
             </div>
 
-            <div class="flex items-center">
-                <input wire:model="remember" type="checkbox" id="remember"
-                    class="rounded bg-slate-900 border-white/10 text-blue-600 focus:ring-blue-500">
-                <label for="remember" class="ml-2 text-sm text-slate-400">Remember me</label>
-            </div>
+            <label for="remember" class="flex items-center gap-2 text-xs text-slate-400 cursor-pointer select-none pt-1">
+                <input wire:model="remember" type="checkbox" id="remember" class="rounded bg-canvas border-white/20 text-signal focus:ring-0">
+                <span>Keep me signed in</span>
+            </label>
 
-            <button type="submit"
-                class="w-full bg-blue-600 hover:bg-blue-700 text-white font-black uppercase tracking-widest py-4 rounded-xl shadow-lg shadow-blue-900/20 transition transform active:scale-[0.98]">
-                Log In
+            <button type="submit" class="fx-btn fx-btn-primary w-full !py-2.5 mt-2">
+                Log In &rarr;
             </button>
         </form>
 
-        <p class="mt-8 text-center text-slate-400 text-sm font-medium">
-            Don't have an account? 
-            <a href="{{ route('register') }}" class="text-blue-400 hover:text-blue-300 font-bold underline decoration-blue-500/30 underline-offset-4">Register here</a>
-        </p>
+        <div class="mt-6 pt-5 border-t border-white/10 flex items-center justify-between text-xs text-slate-400">
+            <span>New host?</span>
+            <a href="{{ route('register') }}" class="text-signal hover:text-white font-semibold transition">Create account &rarr;</a>
+        </div>
     </div>
 </div>

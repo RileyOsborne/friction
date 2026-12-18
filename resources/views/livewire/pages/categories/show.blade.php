@@ -19,73 +19,74 @@ new #[Layout('components.layouts.app')] class extends Component {
     }
 }; ?>
 
-<div>
-    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div class="mb-8 flex justify-between items-start">
-            <div>
-                <a href="{{ route('categories.index') }}" class="text-slate-400 hover:text-white transition">
-                    &larr; Back to Categories
-                </a>
-                <h1 class="text-3xl font-bold mt-4">{{ $category->title }}</h1>
-                <div class="flex items-center gap-2 mt-2">
-                    @if($category->topic)
-                        <span class="px-3 py-1 bg-slate-700 rounded-full text-sm text-slate-300">
-                            {{ $category->topic->name }}
-                        </span>
-                    @endif
-                    <span class="px-3 py-1 rounded-full text-sm {{ $category->played_at ? 'bg-slate-600 text-slate-400' : 'bg-green-600/20 text-green-400' }}">
-                        {{ $category->played_at ? 'Played' : 'New' }}
-                    </span>
-                </div>
-                @if($category->description)
-                    <p class="text-slate-400 mt-3">{{ $category->description }}</p>
-                @endif
-            </div>
-            <a href="{{ route('categories.edit', $category) }}"
-               class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg font-medium transition">
-                Edit
+<div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-5">
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-white/10">
+        <div>
+            <a href="{{ route('categories.index') }}" class="fx-kicker hover:text-white transition inline-flex items-center gap-1 mb-2">
+                &larr; Categories
             </a>
+            <h1 class="fx-display text-3xl text-white leading-tight">{{ $category->title }}</h1>
+            <div class="flex flex-wrap items-center gap-2 mt-2">
+                @if($category->topic)
+                    <span class="fx-badge bg-surface-elev text-slate-300 border border-white/10">{{ $category->topic->name }}</span>
+                @endif
+                <span class="fx-badge border {{ $category->played_at ? 'bg-surface-elev text-slate-400 border-white/10' : 'bg-safe/10 text-safe border-safe/35' }}">
+                    {{ $category->played_at ? 'Played' : 'New' }}
+                </span>
+            </div>
+            @if($category->description)
+                <p class="text-sm text-slate-400 mt-2.5">{{ $category->description }}</p>
+            @endif
+        </div>
+        <a href="{{ route('categories.edit', $category) }}" class="fx-btn fx-btn-primary self-start sm:self-auto">
+            Edit Category
+        </a>
+    </div>
+
+    <!-- Top 10 Answers -->
+    <section class="fx-card p-5">
+        <div class="flex items-center justify-between mb-3.5">
+            <h2 class="fx-display text-lg text-white">Top 10 Answers</h2>
+            <span class="fx-kicker text-safe">+1 to +10 pts</span>
         </div>
 
-        <!-- Top 10 Answers -->
-        <div class="bg-slate-800 rounded-xl p-6 border border-green-700/50 mb-6">
-            <h2 class="text-xl font-semibold mb-4 text-green-400">Top 10 Answers</h2>
+        <div class="space-y-1.5">
+            @foreach($category->answers->filter(fn($a) => $a->position <= 10) as $answer)
+                <div class="fx-subcard px-3.5 py-2 flex items-center gap-3 text-sm">
+                    <span class="w-7 text-right fx-tabular text-xs font-bold text-slate-500">#{{ $answer->position }}</span>
+                    <span class="flex-1 text-white font-semibold">{{ $answer->text }}</span>
+                    @if($answer->stat)
+                        <span class="fx-tabular text-xs text-slate-400">{{ $answer->stat }}</span>
+                    @endif
+                    <span class="fx-tabular text-xs font-bold text-safe w-10 text-right">+{{ $answer->position }}</span>
+                </div>
+            @endforeach
+        </div>
+    </section>
 
-            <div class="space-y-2">
-                @foreach($category->answers->filter(fn($a) => $a->position <= 10) as $answer)
-                    <div class="flex items-center gap-4 py-2 px-3 rounded-lg bg-slate-900/50">
-                        <span class="w-8 text-right font-bold text-green-400">#{{ $answer->position }}</span>
-                        <span class="flex-1 text-white font-medium">{{ $answer->text }}</span>
+    <!-- Friction Answers -->
+    @php
+        $frictionAnswers = $category->answers->filter(fn($a) => $a->position > 10);
+    @endphp
+    @if($frictionAnswers->isNotEmpty())
+        <section class="fx-card p-5 border-friction/50">
+            <div class="flex items-center justify-between mb-3.5">
+                <h2 class="fx-display text-lg text-friction">Friction Zone</h2>
+                <span class="fx-kicker !text-friction">-5 pts each</span>
+            </div>
+
+            <div class="space-y-1.5">
+                @foreach($frictionAnswers as $answer)
+                    <div class="fx-friction-card px-3.5 py-2 flex items-center gap-3 text-sm">
+                        <span class="w-7 text-right fx-tabular text-xs font-bold text-friction">#{{ $answer->position }}</span>
+                        <span class="flex-1 text-white font-semibold">{{ $answer->text }}</span>
                         @if($answer->stat)
-                            <span class="text-slate-400 text-sm">{{ $answer->stat }}</span>
+                            <span class="fx-tabular text-xs text-slate-400">{{ $answer->stat }}</span>
                         @endif
-                        <span class="text-sm text-green-400 w-12 text-right">+{{ $answer->position }}pt</span>
+                        <span class="fx-tabular text-xs font-bold text-friction w-10 text-right">-5</span>
                     </div>
                 @endforeach
             </div>
-        </div>
-
-        <!-- Friction Answers -->
-        @php
-            $frictionAnswers = $category->answers->filter(fn($a) => $a->position > 10);
-        @endphp
-        @if($frictionAnswers->isNotEmpty())
-            <div class="bg-slate-800 rounded-xl p-6 border border-red-700/50">
-                <h2 class="text-xl font-semibold mb-4 text-red-400">Friction Answers</h2>
-
-                <div class="space-y-2">
-                    @foreach($frictionAnswers as $answer)
-                        <div class="flex items-center gap-4 py-2 px-3 rounded-lg bg-slate-900/50">
-                            <span class="w-8 text-right font-bold text-red-400">#{{ $answer->position }}</span>
-                            <span class="flex-1 text-white font-medium">{{ $answer->text }}</span>
-                            @if($answer->stat)
-                                <span class="text-slate-400 text-sm">{{ $answer->stat }}</span>
-                            @endif
-                            <span class="text-sm text-red-400 w-12 text-right">-5pt</span>
-                        </div>
-                    @endforeach
-                </div>
-            </div>
-        @endif
-    </div>
+        </section>
+    @endif
 </div>

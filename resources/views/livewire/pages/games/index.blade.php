@@ -100,108 +100,107 @@ new #[Layout('components.layouts.app')] #[Title('Games')] class extends Componen
     }
 }; ?>
 
-<div>
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div class="flex justify-between items-center mb-8">
-            <h1 class="text-3xl font-bold">Games</h1>
-            <button wire:click="createGame"
-               class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-semibold transition">
-                + New Game
+<div class="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 mb-6 border-b border-white/10">
+        <div>
+            <p class="fx-kicker mb-1">Match Control</p>
+            <h1 class="fx-display text-3xl text-white leading-none">Games</h1>
+        </div>
+        <button wire:click="createGame" class="fx-btn fx-btn-primary self-start sm:self-auto">
+            + New Game
+        </button>
+    </div>
+
+    @if (session('message'))
+        <div class="mb-5 px-4 py-3 rounded-lg bg-safe/10 border border-safe/35 text-safe text-sm font-medium">
+            {{ session('message') }}
+        </div>
+    @endif
+
+    @if($games->isEmpty())
+        <div class="fx-card p-10 text-center">
+            <p class="fx-kicker mb-2">No Matches Found</p>
+            <p class="text-slate-300 text-sm mb-5">Create a game to generate a join code and configure rounds.</p>
+            <button wire:click="createGame" class="fx-btn fx-btn-primary">
+                + Create First Game
             </button>
         </div>
-
-        @if (session('message'))
-            <div class="bg-green-600/20 border border-green-500 text-green-400 px-4 py-3 rounded-lg mb-6">
-                {{ session('message') }}
-            </div>
-        @endif
-
-        @if($games->isEmpty())
-            <div class="bg-slate-800 rounded-xl p-12 text-center">
-                <p class="text-slate-400 text-lg mb-4">No games yet.</p>
-                <button wire:click="createGame" class="text-blue-400 hover:text-blue-300 font-medium">
-                    Create your first game
-                </button>
-            </div>
-        @else
-            <div class="bg-slate-800 rounded-xl border border-slate-700 overflow-hidden shadow-sm">
-                <table class="w-full">
-                    <thead class="bg-slate-900/50 border-b border-slate-700">
+    @else
+        <div class="fx-card overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead class="bg-surface-elev border-b border-white/10">
                         <tr>
-                            <th class="px-6 py-4 text-left text-xs font-bold text-slate-400 uppercase tracking-widest">Game Name</th>
-                            <th class="px-6 py-4 text-left text-xs font-bold text-slate-400 uppercase tracking-widest">Status</th>
-                            <th class="px-6 py-4 text-center text-xs font-bold text-slate-400 uppercase tracking-widest">Players</th>
-                            <th class="px-6 py-4 text-center text-xs font-bold text-slate-400 uppercase tracking-widest">Rounds</th>
-                            <th class="px-6 py-4 text-right text-xs font-bold text-slate-400 uppercase tracking-widest">Actions</th>
+                            <th class="px-5 py-3 fx-kicker">Game</th>
+                            <th class="px-5 py-3 fx-kicker">Status</th>
+                            <th class="px-5 py-3 fx-kicker text-center">Players</th>
+                            <th class="px-5 py-3 fx-kicker text-center">Rounds</th>
+                            <th class="px-5 py-3 fx-kicker text-right">Actions</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-700">
+                    <tbody class="divide-y divide-white/[0.06]">
                         @foreach($games as $game)
-                            <tr wire:click="viewGame('{{ $game->id }}')" 
-                                class="hover:bg-slate-700/30 transition group cursor-pointer">
-                                <td class="px-6 py-4">
-                                    <div class="font-bold text-white text-lg group-hover:text-blue-400 transition">{{ $game->name }}</div>
-                                    <div class="text-xs text-slate-500 font-mono">{{ $game->join_code }}</div>
+                            <tr wire:click="viewGame('{{ $game->id }}')"
+                                class="hover:bg-surface-elev/70 transition group cursor-pointer">
+                                <td class="px-5 py-3.5">
+                                    <div class="font-semibold text-white text-sm sm:text-base group-hover:text-signal transition">{{ $game->name }}</div>
+                                    <div class="fx-tabular text-xs text-slate-500 mt-0.5">{{ $game->join_code }}</div>
                                 </td>
-                                <td class="px-6 py-4">
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-wider
+                                <td class="px-5 py-3.5">
+                                    <span class="fx-badge border
                                         @switch($game->status)
-                                            @case('draft') bg-slate-700 text-slate-400 @break
-                                            @case('ready') bg-blue-900/40 text-blue-400 ring-1 ring-blue-500/30 @break
-                                            @case('playing') bg-green-900/40 text-green-400 ring-1 ring-green-500/30 @break
-                                            @case('completed') bg-purple-900/40 text-purple-400 ring-1 ring-purple-500/30 @break
+                                            @case('draft') bg-surface-elev text-slate-400 border-white/10 @break
+                                            @case('ready') bg-signal/10 text-signal border-signal/35 @break
+                                            @case('playing') bg-safe/10 text-safe border-safe/35 @break
+                                            @case('completed') bg-slate-800 text-slate-300 border-white/15 @break
                                         @endswitch
                                     ">
+                                        @if($game->status === 'playing')
+                                            <span class="w-1.5 h-1.5 rounded-full bg-safe"></span>
+                                        @endif
                                         {{ $game->status }}
                                     </span>
                                 </td>
-                                <td class="px-6 py-4 text-center">
-                                    <div class="text-white font-bold">{{ $game->players_count }} / {{ $game->player_count }}</div>
-                                    <div class="text-[10px] text-slate-500 uppercase font-black">Joined</div>
+                                <td class="px-5 py-3.5 text-center">
+                                    <span class="fx-tabular text-sm font-bold text-white">{{ $game->players_count }}</span>
+                                    <span class="fx-tabular text-xs text-slate-500">/ {{ $game->player_count }}</span>
                                 </td>
-                                <td class="px-6 py-4 text-center">
-                                    <div class="text-white font-bold">
+                                <td class="px-5 py-3.5 text-center">
+                                    <span class="fx-tabular text-sm font-bold text-white">
                                         @if($game->status === 'playing')
                                             {{ $game->current_round }} / {{ $game->total_rounds }}
                                         @else
                                             {{ $game->rounds_count }} / {{ $game->total_rounds }}
                                         @endif
-                                    </div>
-                                    <div class="text-[10px] text-slate-500 uppercase font-black">
-                                        {{ $game->status === 'playing' ? 'Current' : 'Configured' }}
-                                    </div>
+                                    </span>
                                 </td>
-                                <td class="px-6 py-4 text-right" wire:click.stop>
-                                    <div class="flex justify-end gap-4 items-center">
+                                <td class="px-5 py-3.5 text-right" wire:click.stop>
+                                    <div class="flex justify-end items-center gap-2.5">
                                         @if($game->status === 'playing')
-                                            <a href="{{ route('games.control', $game) }}"
-                                               class="text-green-400 hover:text-green-300 font-bold text-sm uppercase tracking-wider">
+                                            <a href="{{ route('games.control', $game) }}" class="fx-btn fx-btn-safe !py-1.5 !px-3">
                                                 Resume
                                             </a>
                                         @elseif($game->status === 'ready')
-                                            <button wire:click="startGame('{{ $game->id }}')"
-                                                    class="text-green-400 hover:text-green-300 font-bold text-sm uppercase tracking-wider">
+                                            <button wire:click="startGame('{{ $game->id }}')" class="fx-btn fx-btn-safe !py-1.5 !px-3">
                                                 Start
                                             </button>
-                                            <a href="{{ route('games.show', $game) }}"
-                                               class="text-blue-400 hover:text-blue-300 font-bold text-sm uppercase tracking-wider">
+                                            <a href="{{ route('games.show', $game) }}" class="fx-btn fx-btn-ghost !py-1.5 !px-3">
                                                 Setup
                                             </a>
                                         @elseif($game->status === 'completed')
-                                            <a href="{{ route('games.show', $game) }}"
-                                               class="text-purple-400 hover:text-purple-300 font-bold text-sm uppercase tracking-wider">
+                                            <a href="{{ route('games.show', $game) }}" class="fx-btn fx-btn-ghost !py-1.5 !px-3">
                                                 Results
                                             </a>
                                         @else
-                                            <a href="{{ route('games.show', $game) }}"
-                                               class="text-blue-400 hover:text-blue-300 font-bold text-sm uppercase tracking-wider">
+                                            <a href="{{ route('games.show', $game) }}" class="fx-btn fx-btn-ghost !py-1.5 !px-3">
                                                 Setup
                                             </a>
                                         @endif
-                                        
+
                                         <button wire:click="confirmDelete('{{ $game->id }}', '{{ addslashes($game->name) }}')"
-                                                class="text-slate-500 hover:text-red-400 transition">
-                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                title="Delete Game"
+                                                class="p-1.5 rounded-md text-slate-500 hover:text-friction hover:bg-friction/10 transition cursor-pointer">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
                                             </svg>
                                         </button>
@@ -212,58 +211,52 @@ new #[Layout('components.layouts.app')] #[Title('Games')] class extends Componen
                     </tbody>
                 </table>
             </div>
+        </div>
 
-            <div class="mt-6 flex items-center justify-between">
-                <div class="flex items-center gap-4">
-                    <span class="text-sm text-slate-400">
-                        Showing {{ $games->firstItem() ?? 0 }} to {{ $games->lastItem() ?? 0 }} of {{ $games->total() }}
-                    </span>
-                    <div class="flex items-center gap-2">
-                        <span class="text-sm text-slate-500">Per page:</span>
-                        @foreach([10, 20, 50] as $size)
-                            <button wire:click="$set('perPage', {{ $size }})"
-                                    class="px-2 py-1 text-sm rounded transition {{ $perPage === $size ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white hover:bg-slate-700' }}">
-                                {{ $size }}
-                            </button>
-                        @endforeach
-                    </div>
-                </div>
-                <div>
-                    {{ $games->links('vendor.livewire.simple') }}
+        <div class="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div class="flex items-center gap-4 text-slate-400">
+                <span class="fx-tabular">
+                    {{ $games->firstItem() ?? 0 }}–{{ $games->lastItem() ?? 0 }} of {{ $games->total() }}
+                </span>
+                <div class="flex items-center gap-1">
+                    <span class="text-slate-500 mr-1">Per page:</span>
+                    @foreach([10, 20, 50] as $size)
+                        <button wire:click="$set('perPage', {{ $size }})"
+                                class="px-2 py-1 rounded fx-tabular font-bold transition cursor-pointer {{ $perPage === $size ? 'bg-signal text-canvas' : 'text-slate-400 hover:text-white hover:bg-surface-elev' }}">
+                            {{ $size }}
+                        </button>
+                    @endforeach
                 </div>
             </div>
-        @endif
-    </div>
+            <div>
+                {{ $games->links('vendor.livewire.simple') }}
+            </div>
+        </div>
+    @endif
 
     <!-- Delete Game Confirmation Modal -->
     @if($showDeleteModal)
         <div class="fixed inset-0 z-50 overflow-y-auto" aria-modal="true">
             <div class="flex min-h-screen items-center justify-center p-4">
-                <div class="fixed inset-0 bg-black/70 transition-opacity" wire:click="cancelDelete"></div>
+                <div class="fixed inset-0 bg-black/75" wire:click="cancelDelete"></div>
 
-                <div class="relative bg-slate-800 rounded-xl shadow-xl w-full max-w-md border border-slate-700">
-                    <div class="px-6 py-4 border-b border-slate-700 flex justify-between items-center">
-                        <h3 class="text-lg font-bold text-red-400">Delete Game</h3>
-                        <button wire:click="cancelDelete" class="text-slate-400 hover:text-white text-2xl">&times;</button>
+                <div class="relative fx-card w-full max-w-md overflow-hidden">
+                    <div class="px-5 py-4 border-b border-white/10 flex justify-between items-center bg-surface-elev">
+                        <h3 class="fx-display text-lg text-friction">Delete Game</h3>
+                        <button wire:click="cancelDelete" class="text-slate-400 hover:text-white text-xl leading-none cursor-pointer">&times;</button>
                     </div>
 
-                    <div class="p-6">
-                        <p class="text-slate-300 mb-2">
-                            Are you sure you want to delete <span class="font-semibold text-white">{{ $gameToDeleteName }}</span>?
+                    <div class="p-5">
+                        <p class="text-sm text-slate-200 mb-1.5">
+                            Delete <span class="font-semibold text-white">{{ $gameToDeleteName }}</span>?
                         </p>
-                        <p class="text-slate-400 text-sm mb-6">
-                            This will disconnect any players currently in the game and cannot be undone.
+                        <p class="text-xs text-slate-400 mb-5 leading-relaxed">
+                            This disconnects any active players and permanently deletes this session.
                         </p>
 
-                        <div class="flex justify-end gap-3">
-                            <button wire:click="cancelDelete"
-                                    class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg font-medium transition">
-                                Cancel
-                            </button>
-                            <button wire:click="deleteGame"
-                                    class="px-4 py-2 bg-red-600 hover:bg-red-700 rounded-lg font-medium transition">
-                                Delete Game
-                            </button>
+                        <div class="flex justify-end gap-2.5">
+                            <button wire:click="cancelDelete" class="fx-btn fx-btn-ghost">Cancel</button>
+                            <button wire:click="deleteGame" class="fx-btn fx-btn-danger">Delete Game</button>
                         </div>
                     </div>
                 </div>

@@ -70,23 +70,33 @@ new class extends Component {
     }
 }; ?>
 
-<div class="space-y-6">
-    <div class="bg-slate-900/40 rounded-[2.5rem] p-8 border border-white/5 shadow-2xl backdrop-blur-xl">
-        <h2 class="text-3xl font-black text-white text-center mb-8 uppercase tracking-tighter leading-none">ROUND COMPLETE!</h2>
+<div class="space-y-4">
+    <section class="fx-card p-5 space-y-5">
+        <div class="flex items-center justify-between pb-3.5 border-b border-white/10">
+            <div>
+                <p class="fx-kicker">Round {{ $game->current_round }} Summary</p>
+                <h2 class="fx-display text-2xl text-white mt-0.5">Round Complete</h2>
+            </div>
+            <span class="fx-badge bg-safe/10 text-safe border border-safe/35">Scores Tallied</span>
+        </div>
 
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-            @foreach($players->sortByDesc('total_score') as $index => $player)
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            @foreach($players->sortByDesc('total_score')->values() as $index => $player)
                 @php $pa = $playerAnswerMap[$player->id] ?? null; @endphp
-                <div class="bg-slate-800/40 rounded-3xl p-5 border-2 {{ $index === 0 ? 'border-yellow-500 shadow-[0_0_25px_rgba(234,179,8,0.15)]' : 'border-slate-700/50' }} transition hover:border-slate-600 shadow-inner">
-                    <div class="text-base font-black uppercase tracking-tight" style="color: {{ $player->color }}">
-                        {{ $player->name }}
+                <div class="fx-subcard p-3.5 {{ $index === 0 ? 'border-gold/50' : '' }}">
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: {{ $player->color }}"></span>
+                            <span class="text-sm font-semibold text-white truncate">{{ $player->name }}</span>
+                        </div>
+                        <span class="fx-tabular text-[10px] font-bold text-slate-500">#{{ $index + 1 }}</span>
                     </div>
-                    <div class="text-3xl font-black text-white mt-1 tracking-tighter">{{ $player->total_score }}</div>
+                    <div class="fx-tabular text-2xl font-extrabold text-white">{{ $player->total_score }}</div>
                     @if($pa)
-                        <div class="text-[9px] font-black uppercase tracking-widest text-slate-500 mt-3 leading-tight">
-                            {{ $pa['answer_text'] }}
-                            <div class="mt-0.5 {{ $pa['points'] >= 0 ? 'text-green-500' : 'text-red-500' }}">
-                                {{ $pa['points'] > 0 ? '+' : '' }}{{ $pa['points'] }}{{ $pa['was_doubled'] ? ' 2X' : '' }} PTS
+                        <div class="mt-2 pt-2 border-t border-white/[0.06] text-xs">
+                            <div class="text-slate-400 truncate">{{ $pa['answer_text'] }}</div>
+                            <div class="fx-tabular font-bold mt-0.5 {{ $pa['points'] >= 0 ? 'text-safe' : 'text-friction' }}">
+                                {{ $pa['points'] > 0 ? '+' : '' }}{{ $pa['points'] }} pts @if($pa['was_doubled']) (2×) @endif
                             </div>
                         </div>
                     @endif
@@ -94,62 +104,59 @@ new class extends Component {
             @endforeach
         </div>
 
-        <div class="flex justify-between items-center pt-6 border-t border-white/5">
-            <button wire:click="goBackToRevealing"
-                    class="text-slate-600 hover:text-white transition font-black uppercase tracking-[0.2em] text-[10px] flex items-center gap-2">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                Back to Reveal
+        <div class="pt-3.5 border-t border-white/10 flex flex-wrap justify-between items-center gap-3">
+            <button wire:click="goBackToRevealing" class="fx-btn fx-btn-subtle">
+                &larr; Back to Reveal
             </button>
-            <button wire:click="nextRound"
-                    class="bg-green-600 border-b-8 border-green-800 hover:bg-green-500 text-white px-10 py-4 rounded-2xl font-black uppercase tracking-widest transition-all active:translate-y-1 active:border-b-0 shadow-xl shadow-green-600/20 text-sm">
+            <button wire:click="nextRound" class="fx-btn fx-btn-safe !px-5 !py-2.5">
                 @if($game->current_round >= $game->total_rounds)
-                    Finish Game
+                    Finish Game &rarr;
                 @else
-                    Next Round →
+                    Next Round &rarr;
                 @endif
             </button>
         </div>
-    </div>
+    </section>
 
-    <!-- Corrections Card -->
-    <div class="bg-slate-900/40 rounded-[2.5rem] p-8 border border-white/5 shadow-2xl backdrop-blur-xl">
-        <h3 class="text-[10px] font-black uppercase tracking-[0.3em] text-slate-500 mb-6">Review Submissions</h3>
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+    <!-- Review & Corrections -->
+    <section class="fx-card p-5 space-y-3">
+        <p class="fx-kicker">Review &amp; Override Submissions</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
             @foreach($players as $player)
                 @php $pa = $playerAnswerMap[$player->id] ?? null; @endphp
-                <div class="bg-slate-800/40 rounded-2xl p-4 border border-slate-700/50 shadow-inner group" x-data="{ editing: false }">
-                    <div class="flex items-center gap-2 mb-2">
-                        <div class="w-2 h-2 rounded-full" style="background-color: {{ $player->color }}"></div>
-                        <span class="text-[10px] font-black uppercase text-white">{{ $player->name }}</span>
+                <div class="fx-subcard p-3" x-data="{ editing: false }">
+                    <div class="flex items-center gap-2 mb-1.5">
+                        <span class="w-2 h-2 rounded-full" style="background-color: {{ $player->color }}"></span>
+                        <span class="text-xs font-semibold text-white">{{ $player->name }}</span>
                     </div>
-                    
+
                     @if($pa)
                         <div x-show="!editing">
-                            <div class="text-xs font-bold text-slate-300 mb-2 truncate">{{ $pa['answer_text'] }}</div>
+                            <div class="text-xs text-slate-300 truncate mb-2">{{ $pa['answer_text'] }}</div>
                             <div class="flex items-center justify-between">
-                                <span class="text-[9px] font-black {{ $pa['points'] >= 0 ? 'text-green-500' : 'text-red-500' }} uppercase">
-                                    {{ $pa['points'] }} PTS @if($pa['was_doubled']) (2X) @endif
+                                <span class="fx-tabular text-[11px] font-bold {{ $pa['points'] >= 0 ? 'text-safe' : 'text-friction' }}">
+                                    {{ $pa['points'] > 0 ? '+' : '' }}{{ $pa['points'] }} @if($pa['was_doubled']) (2×) @endif
                                 </span>
-                                <button @click="editing = true" class="text-[9px] font-black uppercase text-blue-500 hover:text-blue-400">Correct</button>
+                                <button @click="editing = true" class="text-[11px] font-bold uppercase tracking-wider text-signal hover:text-white cursor-pointer">Correct</button>
                             </div>
                         </div>
-                        <div x-show="editing" x-cloak class="space-y-2">
+                        <div x-show="editing" x-cloak class="space-y-1.5">
                             <select @change="$wire.correctAnswer('{{ $player->id }}', $event.target.value); editing = false"
-                                    class="w-full bg-slate-900 border-2 border-slate-700 rounded-xl px-2 py-1.5 text-[9px] font-black text-white focus:border-blue-500 appearance-none uppercase">
-                                <option value="">MATCH TO...</option>
+                                    class="fx-input !py-1 !px-2 text-xs">
+                                <option value="">Match to...</option>
                                 @foreach($answers as $answer)
                                     <option value="{{ $answer->id }}" {{ ($pa['answer']?->id ?? null) === $answer->id ? 'selected' : '' }}>
                                         #{{ $answer->position }} {{ $answer->display_text }}
                                     </option>
                                 @endforeach
                             </select>
-                            <button @click="editing = false" class="w-full text-[8px] font-black uppercase text-slate-600 hover:text-slate-400 transition">Cancel</button>
+                            <button @click="editing = false" class="text-[10px] font-bold uppercase text-slate-500 hover:text-white cursor-pointer">Cancel</button>
                         </div>
                     @else
-                        <div class="text-[9px] font-black uppercase text-slate-700 italic">No Answer Submitted</div>
+                        <div class="text-xs text-slate-500 italic">No answer submitted</div>
                     @endif
                 </div>
             @endforeach
         </div>
-    </div>
+    </section>
 </div>

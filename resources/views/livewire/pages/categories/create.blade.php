@@ -117,134 +117,113 @@ new #[Layout('components.layouts.app')] #[Title('Create Category')] class extend
     }
 }; ?>
 
-<div>
-    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div class="mb-8">
-            <a href="{{ route('categories.index') }}" class="text-slate-400 hover:text-white transition">
-                &larr; Back to Categories
-            </a>
-            <h1 class="text-3xl font-bold mt-4">Create Category</h1>
-        </div>
+<div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+    <div class="mb-6 pb-4 border-b border-white/10">
+        <a href="{{ route('categories.index') }}" class="fx-kicker hover:text-white transition inline-flex items-center gap-1 mb-2">
+            &larr; Categories
+        </a>
+        <h1 class="fx-display text-3xl text-white leading-none">Create Category</h1>
+    </div>
 
-        <form wire:submit="save" class="space-y-8">
-            <!-- Category Info -->
-            <div class="bg-slate-800 rounded-xl p-6 border border-slate-700">
-                <h2 class="text-xl font-semibold mb-4">Category Details</h2>
+    <form wire:submit="save" class="space-y-5">
+        <!-- Category Info -->
+        <section class="fx-card p-5 space-y-4">
+            <h2 class="fx-display text-lg text-white">Details</h2>
 
-                <div class="space-y-4">
-                    <div>
-                        <label class="block text-sm font-medium text-slate-300 mb-2">Title</label>
-                        <input type="text"
-                               wire:model="title"
-                               placeholder="Top 10 Countries By Population"
-                               class="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                        @error('title') <span class="text-red-400 text-sm">{{ $message }}</span> @enderror
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-medium text-slate-300 mb-2">Description / Source (optional)</label>
-                        <textarea wire:model="description"
-                                  rows="2"
-                                  placeholder="Based on 2024 World Population Review data..."
-                                  class="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
-                    </div>
-                </div>
+            <div>
+                <label class="block fx-kicker mb-1.5">Title</label>
+                <input type="text" wire:model="title" placeholder="Top 10 Countries By Population" class="fx-input">
+                @error('title') <p class="text-friction text-xs mt-1">{{ $message }}</p> @enderror
             </div>
 
-            <!-- Quick Import -->
-            <div class="bg-slate-800 rounded-xl p-6 border border-slate-700">
-                <h2 class="text-xl font-semibold mb-2">Quick Import</h2>
-                <p class="text-slate-400 text-sm mb-4">Paste a list (one per line). Use "Answer: stat" format to include stats.</p>
-
-                <div class="flex gap-3">
-                    <textarea wire:model="bulkAnswers"
-                              rows="4"
-                              placeholder="1. China: 1.4 billion&#10;2. India: 1.4 billion&#10;3. United States: 334 million&#10;..."
-                              class="flex-1 bg-slate-900 border border-slate-600 rounded-lg px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"></textarea>
-                    <button type="button"
-                            wire:click="parseBulkAnswers"
-                            class="px-6 py-3 bg-slate-700 hover:bg-slate-600 rounded-lg font-semibold transition self-end">
-                        Import
-                    </button>
-                </div>
+            <div>
+                <label class="block fx-kicker mb-1.5">Description / Source (optional)</label>
+                <textarea wire:model="description" rows="2" placeholder="Based on 2024 World Population Review data..." class="fx-input resize-none"></textarea>
             </div>
+        </section>
 
-            <!-- Top 10 Answers -->
-            <div class="bg-slate-800 rounded-xl p-6 border border-green-700/50">
-                <h2 class="text-xl font-semibold mb-2 text-green-400">Top 10 Answers</h2>
-                <p class="text-slate-400 text-sm mb-4">These award positive points (1-10 points based on position)</p>
-
-                <div class="space-y-3">
-                    @for($i = 1; $i <= 10; $i++)
-                        <div class="flex items-center gap-3">
-                            <span class="w-8 text-right font-bold text-green-400">#{{ $i }}</span>
-                            <input type="text"
-                                   wire:model="answers.{{ $i }}"
-                                   placeholder="Answer {{ $i }}"
-                                   class="flex-1 bg-slate-900 border border-slate-600 rounded-lg px-4 py-2 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-green-500">
-                            <input type="text"
-                                   wire:model="answerStats.{{ $i }}"
-                                   placeholder="Stat (optional)"
-                                   class="w-32 bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-green-500 text-sm">
-                            <span class="text-sm text-green-400 w-12">+{{ $i }}pt</span>
-                            <button type="button" wire:click="moveAnswerUp({{ $i }})"
-                                    class="p-1.5 text-slate-500 hover:text-white hover:bg-slate-700 rounded transition {{ $i === 1 ? 'opacity-30 cursor-not-allowed' : '' }}"
-                                    {{ $i === 1 ? 'disabled' : '' }}>
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/></svg>
-                            </button>
-                            <button type="button" wire:click="moveAnswerDown({{ $i }})"
-                                    class="p-1.5 text-slate-500 hover:text-white hover:bg-slate-700 rounded transition">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                            </button>
-                        </div>
-                        @error("answers.{$i}") <span class="text-red-400 text-sm">{{ $message }}</span> @enderror
-                    @endfor
+        <!-- Quick Import -->
+        <section class="fx-card p-5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <h2 class="fx-display text-lg text-white">Quick Paste Import</h2>
+                    <p class="text-xs text-slate-400">One item per line. Use "Answer: stat" format to include stats.</p>
                 </div>
-            </div>
-
-            <!-- Friction Answers -->
-            <div class="bg-slate-800 rounded-xl p-6 border border-red-700/50">
-                <h2 class="text-xl font-semibold mb-2 text-red-400">Friction Answers (min 1)</h2>
-                <p class="text-slate-400 text-sm mb-4">These deduct 5 points each. At least 1 required, up to 5.</p>
-
-                <div class="space-y-3">
-                    @for($i = 11; $i <= 15; $i++)
-                        <div class="flex items-center gap-3">
-                            <span class="w-8 text-right font-bold text-red-400">#{{ $i }}</span>
-                            <input type="text"
-                                   wire:model="answers.{{ $i }}"
-                                   placeholder="Friction {{ $i - 10 }} (optional)"
-                                   class="flex-1 bg-slate-900 border border-slate-600 rounded-lg px-4 py-2 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-red-500">
-                            <input type="text"
-                                   wire:model="answerStats.{{ $i }}"
-                                   placeholder="Stat (optional)"
-                                   class="w-32 bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-red-500 text-sm">
-                            <span class="text-sm text-red-400 w-12">-5pt</span>
-                            <button type="button" wire:click="moveAnswerUp({{ $i }})"
-                                    class="p-1.5 text-slate-500 hover:text-white hover:bg-slate-700 rounded transition">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/></svg>
-                            </button>
-                            <button type="button" wire:click="moveAnswerDown({{ $i }})"
-                                    class="p-1.5 text-slate-500 hover:text-white hover:bg-slate-700 rounded transition {{ $i === 15 ? 'opacity-30 cursor-not-allowed' : '' }}"
-                                    {{ $i === 15 ? 'disabled' : '' }}>
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                            </button>
-                        </div>
-                    @endfor
-                </div>
-            </div>
-
-            <!-- Submit -->
-            <div class="flex justify-end gap-4">
-                <a href="{{ route('categories.index') }}"
-                   class="px-6 py-3 bg-slate-700 hover:bg-slate-600 rounded-lg font-semibold transition">
-                    Cancel
-                </a>
-                <button type="submit"
-                        class="px-8 py-3 bg-blue-600 hover:bg-blue-700 rounded-lg font-semibold transition">
-                    Create Category
+                <button type="button" wire:click="parseBulkAnswers" class="fx-btn fx-btn-primary">
+                    Import List
                 </button>
             </div>
-        </form>
-    </div>
+            <textarea wire:model="bulkAnswers" rows="4" placeholder="1. China: 1.4 billion&#10;2. India: 1.4 billion&#10;3. United States: 334 million" class="fx-input text-xs fx-tabular resize-none"></textarea>
+        </section>
+
+        <!-- Top 10 Answers -->
+        <section class="fx-card p-5 space-y-3">
+            <div class="flex items-center justify-between">
+                <h2 class="fx-display text-lg text-white">Top 10 Answers</h2>
+                <span class="fx-kicker text-safe">+1 to +10 pts</span>
+            </div>
+
+            <div class="space-y-2">
+                @for($i = 1; $i <= 10; $i++)
+                    <div class="flex items-center gap-2">
+                        <span class="w-7 text-right fx-tabular text-xs font-bold text-slate-500">#{{ $i }}</span>
+                        <input type="text" wire:model="answers.{{ $i }}" placeholder="Answer {{ $i }}" class="fx-input flex-1 !py-1.5 text-sm">
+                        <input type="text" wire:model="answerStats.{{ $i }}" placeholder="Stat" class="fx-input w-28 sm:w-36 !py-1.5 text-xs">
+                        <span class="fx-tabular text-xs font-bold text-safe w-9 text-right hidden sm:inline">+{{ $i }}</span>
+                        <div class="flex items-center gap-0.5">
+                            <button type="button" wire:click="moveAnswerUp({{ $i }})"
+                                    class="p-1.5 text-slate-500 hover:text-white hover:bg-surface-elev rounded transition {{ $i === 1 ? 'opacity-25 cursor-not-allowed' : 'cursor-pointer' }}"
+                                    {{ $i === 1 ? 'disabled' : '' }}>
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/></svg>
+                            </button>
+                            <button type="button" wire:click="moveAnswerDown({{ $i }})"
+                                    class="p-1.5 text-slate-500 hover:text-white hover:bg-surface-elev rounded transition cursor-pointer">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                    @error("answers.{$i}") <p class="text-friction text-xs pl-9">{{ $message }}</p> @enderror
+                @endfor
+            </div>
+        </section>
+
+        <!-- Friction Answers -->
+        <section class="fx-card p-5 border-friction/30 space-y-3">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="fx-display text-lg text-friction">Friction Answers</h2>
+                    <p class="text-xs text-slate-400">Deduct 5 points each. At least 1 required, up to 5.</p>
+                </div>
+                <span class="fx-kicker !text-friction">-5 pts each</span>
+            </div>
+
+            <div class="space-y-2">
+                @for($i = 11; $i <= 15; $i++)
+                    <div class="flex items-center gap-2">
+                        <span class="w-7 text-right fx-tabular text-xs font-bold text-friction">#{{ $i }}</span>
+                        <input type="text" wire:model="answers.{{ $i }}" placeholder="Friction {{ $i - 10 }}" class="fx-input flex-1 !py-1.5 text-sm border-friction/25">
+                        <input type="text" wire:model="answerStats.{{ $i }}" placeholder="Stat" class="fx-input w-28 sm:w-36 !py-1.5 text-xs">
+                        <span class="fx-tabular text-xs font-bold text-friction w-9 text-right hidden sm:inline">-5</span>
+                        <div class="flex items-center gap-0.5">
+                            <button type="button" wire:click="moveAnswerUp({{ $i }})"
+                                    class="p-1.5 text-slate-500 hover:text-white hover:bg-surface-elev rounded transition cursor-pointer">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/></svg>
+                            </button>
+                            <button type="button" wire:click="moveAnswerDown({{ $i }})"
+                                    class="p-1.5 text-slate-500 hover:text-white hover:bg-surface-elev rounded transition {{ $i === 15 ? 'opacity-25 cursor-not-allowed' : 'cursor-pointer' }}"
+                                    {{ $i === 15 ? 'disabled' : '' }}>
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                @endfor
+            </div>
+        </section>
+
+        <!-- Submit -->
+        <div class="flex justify-end gap-2.5 pt-2">
+            <a href="{{ route('categories.index') }}" class="fx-btn fx-btn-ghost">Cancel</a>
+            <button type="submit" class="fx-btn fx-btn-primary">Create Category</button>
+        </div>
+    </form>
 </div>

@@ -377,122 +377,85 @@ new #[Layout('components.layouts.player')] class extends Component {
         }
      }">
     <!-- Top Persistent Header -->
-    <header class="bg-slate-900 border-b border-white/5 px-6 py-4 sticky top-0 z-50 shadow-2xl">
-        <div class="max-w-4xl mx-auto flex items-center justify-between">
-            <div class="flex items-center gap-4 w-1/3">
-                <div class="w-5 h-5 rounded-full shadow-inner border-2 border-white/10" style="background-color: {{ $player->color }}"></div>
-                <span class="text-xl font-black tracking-tight truncate">{{ $player->name }}</span>
-            </div>
-            
-            <!-- Logo centered -->
-            <div class="flex justify-center flex-1">
-                <span class="text-2xl font-title tracking-tighter">
-                    <span class="inline-flex items-baseline"><span class="text-white">FRIC</span><span class="text-red-500 ml-[0.04em]">TION</span></span>
-                </span>
+    <header class="h-14 bg-canvas/95 border-b border-white/10 px-4 sticky top-0 z-50">
+        <div class="max-w-lg mx-auto h-full flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: {{ $player->color }}"></span>
+                <span class="text-sm font-bold text-white truncate">{{ $player->name }}</span>
             </div>
 
-            <div class="flex items-center justify-end gap-6 w-1/3">
+            <div class="shrink-0">
+                <x-brand-logo size="text-xl" />
+            </div>
+
+            <div class="flex items-center justify-end gap-2.5 flex-1">
                 <div class="text-right">
-                    <div class="text-[10px] uppercase font-black text-slate-500 tracking-widest leading-none mb-1">Score</div>
-                    <div class="text-xl font-black leading-none">{{ $player->total_score }}</div>
+                    <div class="text-[9px] fx-tabular uppercase font-bold text-slate-500 leading-none mb-0.5">Pts</div>
+                    <div class="fx-tabular text-base font-extrabold text-white leading-none">{{ $player->total_score }}</div>
                 </div>
                 @if($player->canUseDouble())
-                    <div class="bg-yellow-500 text-black px-2.5 py-1 rounded-lg text-xs font-black uppercase tracking-tighter shadow-lg shadow-yellow-500/20">
-                        2x
-                    </div>
+                    <span class="fx-tabular bg-gold text-canvas px-1.5 py-0.5 rounded text-[11px] font-extrabold">2×</span>
                 @endif
             </div>
         </div>
     </header>
 
-    <main class="flex-1 w-full max-w-4xl mx-auto p-6 md:p-12 flex flex-col">
+    <main class="flex-1 w-full max-w-lg mx-auto px-4 py-5 flex flex-col">
         @if($player->isRemoved())
-            <!-- Player was removed from the game -->
-            <div class="flex-1 flex flex-col items-center justify-center text-center py-12">
-                <div class="w-32 h-32 mb-8 rounded-full bg-red-900/20 flex items-center justify-center border-4 border-red-500/20">
-                    <svg class="w-16 h-16 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                    </svg>
+            <div class="flex-1 flex flex-col items-center justify-center text-center py-8">
+                <div class="fx-card p-6 w-full space-y-4">
+                    <p class="fx-kicker !text-friction">Session Notice</p>
+                    <h2 class="fx-display text-3xl text-white">You've Been Removed</h2>
+                    <p class="text-sm text-slate-400">The Game Master moved you to the sideline.</p>
+                    <a href="{{ route('player.join') }}" class="fx-btn fx-btn-ghost w-full !py-3">
+                        Join Another Game
+                    </a>
                 </div>
-
-                <h2 class="text-4xl font-black mb-4 text-red-500 uppercase tracking-tight">You've Been Removed</h2>
-                <p class="text-xl text-slate-400 mb-12 max-w-md mx-auto">The Game Master removed you from this session.</p>
-
-                <a href="{{ route('player.join') }}"
-                   class="w-full max-w-xs px-8 py-5 bg-slate-800 hover:bg-slate-700 rounded-2xl font-black text-xl uppercase tracking-wider transition shadow-xl border-b-4 border-slate-900">
-                    Join Another Game
-                </a>
             </div>
 
         @elseif($gameDeleted)
-            <!-- Game was deleted -->
-            <div class="flex-1 flex flex-col items-center justify-center text-center py-12">
-                <div class="w-32 h-32 mb-8 rounded-full bg-slate-800 flex items-center justify-center border-4 border-white/5">
-                    <svg class="w-16 h-16 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-                    </svg>
+            <div class="flex-1 flex flex-col items-center justify-center text-center py-8">
+                <div class="fx-card p-6 w-full space-y-4">
+                    <p class="fx-kicker">Session Ended</p>
+                    <h2 class="fx-display text-3xl text-white">Game Deleted</h2>
+                    <p class="text-sm text-slate-400">This game was deleted by the host.</p>
+                    <a href="{{ route('player.join') }}" class="fx-btn fx-btn-primary w-full !py-3">
+                        Join Another Game
+                    </a>
                 </div>
-
-                <h2 class="text-4xl font-black mb-4 uppercase tracking-tight">Game Deleted</h2>
-                <p class="text-xl text-slate-400 mb-12 max-w-md mx-auto">This game has been deleted by the host.</p>
-
-                <a href="{{ route('player.join') }}"
-                   class="w-full max-w-xs px-8 py-5 bg-blue-600 hover:bg-blue-700 rounded-2xl font-black text-xl uppercase tracking-wider transition shadow-xl border-b-4 border-blue-800">
-                    Join Another Game
-                </a>
             </div>
 
         @elseif(($gameStatus === 'draft' || $gameStatus === 'ready') && $wasInActiveGame)
-            <!-- Game was reset or ended early -->
-            <div class="flex-1 flex flex-col items-center justify-center text-center py-12">
-                <div class="w-32 h-32 mb-8 rounded-full bg-yellow-900/20 flex items-center justify-center border-4 border-yellow-500/20">
-                    <svg class="w-16 h-16 text-yellow-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
-                    </svg>
-                </div>
-
-                <h2 class="text-4xl font-black mb-4 uppercase tracking-tight">Game Ended</h2>
-                <p class="text-xl text-slate-400 mb-12 max-w-md mx-auto">The Game Master has ended or reset this game.</p>
-
-                <div class="w-full max-w-xs space-y-4">
-                    <a href="{{ route('player.join') }}"
-                       class="block px-8 py-5 bg-blue-600 hover:bg-blue-700 rounded-2xl font-black text-xl uppercase tracking-wider transition shadow-xl border-b-4 border-blue-800 text-center">
-                        Join Another Game
-                    </a>
-                    <button wire:click="$refresh"
-                            class="block w-full px-8 py-5 bg-slate-800 hover:bg-slate-700 rounded-2xl font-black text-xl uppercase tracking-wider transition shadow-xl border-b-4 border-slate-900">
-                        Try Reconnect
-                    </button>
+            <div class="flex-1 flex flex-col items-center justify-center text-center py-8">
+                <div class="fx-card p-6 w-full space-y-4">
+                    <p class="fx-kicker !text-gold">Session Reset</p>
+                    <h2 class="fx-display text-3xl text-white">Game Ended</h2>
+                    <p class="text-sm text-slate-400">The Game Master has ended or reset this game.</p>
+                    <div class="space-y-2.5 pt-2">
+                        <a href="{{ route('player.join') }}" class="fx-btn fx-btn-primary w-full !py-3">Join Another Game</a>
+                        <button wire:click="$refresh" class="fx-btn fx-btn-ghost w-full !py-3">Try Reconnect</button>
+                    </div>
                 </div>
             </div>
 
         @elseif($gameStatus === 'draft' || $gameStatus === 'ready')
-            <!-- Lobby - Waiting for game to start -->
-            <div class="flex-1 flex flex-col items-center justify-center text-center py-12">
-                <div class="mb-12">
-                    <h1 class="text-6xl font-title mb-4 tracking-tighter">
-                        <span class="inline-flex items-baseline"><span class="text-white">FRIC</span><span class="text-red-500 ml-[0.04em]">TION</span></span>
-                    </h1>
-                    <p class="text-2xl text-slate-500 uppercase tracking-[0.3em] font-light">You're in!</p>
+            <!-- Lobby Waiting -->
+            <div class="flex-1 flex flex-col justify-center gap-5 py-4">
+                <div class="fx-card p-6 text-center space-y-3">
+                    <span class="fx-badge bg-safe/10 text-safe border border-safe/35">● Connected</span>
+                    <h1 class="fx-display text-3xl text-white">You're In</h1>
+                    <p class="text-sm text-slate-400">Waiting for the Game Master to start the match.</p>
                 </div>
 
-                <div class="w-32 h-32 mb-10 rounded-full bg-green-500/10 border-4 border-green-500/20 flex items-center justify-center animate-pulse">
-                    <svg class="w-16 h-16 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/>
-                    </svg>
-                </div>
-
-                <h2 class="text-3xl font-black mb-2 uppercase tracking-tight">Waiting for Host</h2>
-                <p class="text-xl text-slate-400">The Game Master will begin shortly</p>
-
-                <!-- Show other players -->
-                <div class="mt-16 w-full max-w-2xl bg-slate-900/50 rounded-[2rem] p-8 border border-white/5 shadow-2xl">
-                    <p class="text-slate-500 text-sm font-black uppercase tracking-widest mb-6">Players joined</p>
-                    <div class="flex flex-wrap justify-center gap-3">
+                <div class="fx-card p-4 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="fx-kicker">Players In Lobby</span>
+                        <span class="fx-tabular text-xs font-bold text-slate-400">{{ $activePlayers->count() }}</span>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
                         @foreach($activePlayers as $p)
-                            <div class="flex items-center gap-3 px-5 py-2.5 rounded-xl text-lg font-bold transition
-                                        {{ $p->id === $player->id ? 'bg-blue-600 shadow-lg shadow-blue-500/20' : 'bg-slate-800' }}">
-                                <div class="w-3 h-3 rounded-full shadow-inner border border-white/10" style="background-color: {{ $p->color }}"></div>
+                            <div class="flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-bold border {{ $p->id === $player->id ? 'bg-signal/15 border-signal/50 text-white' : 'bg-surface-elev border-white/10 text-slate-300' }}">
+                                <span class="w-2 h-2 rounded-full" style="background-color: {{ $p->color }}"></span>
                                 <span>{{ $p->name }}</span>
                             </div>
                         @endforeach
@@ -502,250 +465,204 @@ new #[Layout('components.layouts.player')] class extends Component {
 
         @elseif($gameStatus === 'playing' && $currentRound)
             @if($showRules)
-                <!-- Rules display -->
-                <div class="flex-1 flex flex-col justify-center py-6">
-                    <h1 class="text-4xl font-black mb-10 text-center uppercase tracking-tight">How to Play <span class="inline-flex items-baseline"><span class="text-white">FRIC</span><span class="text-red-500 ml-[0.04em]">TION</span></span></h1>
-
-                    <div class="space-y-6">
-                        <div class="bg-slate-900/50 border border-white/5 rounded-3xl p-8 shadow-xl">
-                            <h3 class="text-xl font-black uppercase tracking-widest text-blue-400 mb-3">The Goal</h3>
-                            <p class="text-xl text-slate-300 leading-relaxed">Name items from a Top 10 list. Items closer to #10 score more points!</p>
-                        </div>
-
-                        <div class="bg-slate-900/50 border border-white/5 rounded-3xl p-8 shadow-xl">
-                            <h3 class="text-xl font-black uppercase tracking-widest text-green-400 mb-3">Scoring</h3>
-                            <div class="text-xl text-slate-300 space-y-3">
-                                <div class="flex items-center gap-4">
-                                    <span class="bg-green-500/20 text-green-400 px-3 py-1 rounded-lg font-black tracking-tighter">#1-10</span>
-                                    <span>Points equal to position</span>
-                                </div>
-                                <div class="flex items-center gap-4">
-                                    <span class="bg-red-500/20 text-red-400 px-3 py-1 rounded-lg font-black tracking-tighter">#11-15</span>
-                                    <span>FRICTION! Lose 5 points</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="bg-slate-900/50 border border-white/5 rounded-3xl p-8 shadow-xl">
-                            <h3 class="text-xl font-black uppercase tracking-widest text-yellow-500 mb-3">2x Double</h3>
-                            <p class="text-xl text-slate-300 leading-relaxed">Use once per game to double your points (or penalty!)</p>
-                        </div>
+                <div class="flex-1 flex flex-col justify-center gap-4 py-4">
+                    <div class="text-center">
+                        <p class="fx-kicker mb-1">Match Briefing</p>
+                        <h1 class="fx-display text-3xl text-white">How to Play</h1>
                     </div>
 
-                    <p class="text-center text-slate-500 text-xl font-black italic mt-12 animate-pulse uppercase tracking-widest">Get ready!</p>
+                    <div class="fx-card p-4 space-y-1">
+                        <span class="fx-kicker text-safe">Top {{ $game->top_answers_count }}</span>
+                        <p class="text-sm text-slate-300">Name items closer to <strong class="text-white">#{{ $game->top_answers_count }}</strong> for higher points (+1 to +{{ $game->top_answers_count }}).</p>
+                    </div>
+
+                    <div class="fx-friction-card p-4 space-y-1">
+                        <span class="fx-kicker !text-friction">Friction Zone (#{{ $game->top_answers_count + 1 }}–#{{ $game->max_answers_per_category }})</span>
+                        <p class="text-sm text-slate-200">Overshooting costs <strong class="text-friction">{{ $game->friction_penalty }} points</strong>.</p>
+                    </div>
+
+                    <div class="bg-[#231d0f] border border-gold/45 rounded-lg p-4 space-y-1">
+                        <span class="fx-kicker !text-gold">{{ $game->double_multiplier }}× Double</span>
+                        <p class="text-sm text-slate-300">Doubles your points — or your Friction penalty.</p>
+                    </div>
+
+                    <p class="text-center fx-kicker mt-2">Round 1 starting shortly...</p>
                 </div>
 
             @elseif($roundStatus === 'intro')
-                <!-- Round intro - show category -->
-                <div class="flex-1 flex flex-col items-center justify-center text-center py-12">
-                    <div class="mb-12">
-                        <div class="inline-block bg-slate-800 px-6 py-2 rounded-2xl text-xl font-black text-slate-400 uppercase tracking-[0.3em] mb-6">
-                            Round {{ $currentRoundNumber }} <span class="mx-2 text-slate-600">/</span> {{ $game->total_rounds }}
-                        </div>
-                        <h1 class="text-5xl md:text-6xl font-black leading-tight tracking-tight mb-6">{{ $currentRound->category->title }}</h1>
-                        @if($currentRound->category->description)
-                            <p class="text-2xl text-slate-400 italic max-w-md mx-auto">{{ $currentRound->category->description }}</p>
-                        @endif
-                    </div>
-                    
-                    <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden max-w-sm mb-12">
-                        <div class="h-full bg-blue-500 animate-pulse" style="width: 100%"></div>
-                    </div>
-
-                    <p class="text-3xl text-blue-400 font-black uppercase tracking-[0.2em] animate-pulse">Get ready to answer!</p>
+                <div class="flex-1 flex flex-col items-center justify-center text-center gap-4 py-8">
+                    <span class="fx-badge bg-surface-elev text-signal border border-white/10">
+                        Round {{ $currentRoundNumber }} / {{ $game->total_rounds }}
+                    </span>
+                    <h1 class="fx-display text-4xl text-white leading-tight">{{ $currentRound->category->title }}</h1>
+                    @if($currentRound->category->description)
+                        <p class="text-sm text-slate-400 max-w-sm">{{ $currentRound->category->description }}</p>
+                    @endif
+                    <p class="fx-kicker text-signal mt-4">Get ready to answer...</p>
                 </div>
 
             @elseif($roundStatus === 'collecting')
-                <!-- Collecting answers -->
-                <div class="flex-1 flex flex-col gap-4 md:gap-6 h-full">
+                <div class="flex-1 flex flex-col gap-3.5">
                     <div class="text-center">
-                        <div class="inline-block bg-slate-900/50 border border-white/5 px-3 py-1 md:px-4 md:py-1.5 rounded-xl text-[10px] md:text-sm font-black text-slate-500 uppercase tracking-widest mb-1 md:mb-4">
-                            Round {{ $currentRoundNumber }} <span class="mx-1 opacity-30">/</span> {{ $game->total_rounds }}
-                        </div>
-                        <h1 class="text-2xl md:text-4xl font-black leading-tight tracking-tight">{{ $currentRound->category->title }}</h1>
+                        <span class="fx-kicker">Round {{ $currentRoundNumber }} of {{ $game->total_rounds }}</span>
+                        <h1 class="fx-display text-2xl sm:text-3xl text-white leading-tight mt-0.5">{{ $currentRound->category->title }}</h1>
                     </div>
 
-                    <!-- Turn-based Timer Display -->
+                    <!-- Turn Timer Card -->
                     <template x-if="!allAnswered">
-                        <div class="w-full">
-                            <!-- Countdown Timer (first player) -->
-                            <div x-show="timerMode === 'countdown' && timerRunning" x-cloak 
-                                 class="bg-yellow-900/20 border-2 border-yellow-600 rounded-2xl md:rounded-3xl p-4 md:p-8 text-center shadow-2xl">
-                                <p class="text-yellow-500 text-xs md:text-lg font-black uppercase tracking-widest mb-1 md:mb-4">Thinking Time!</p>
-                                <div class="flex items-center justify-center gap-2 md:gap-4">
-                                    <span class="text-5xl md:text-8xl font-mono font-black" :class="timerSeconds <= 5 ? 'text-red-500 animate-pulse' : 'text-yellow-400'" x-text="timerSeconds"></span>
-                                    <span class="text-2xl md:text-4xl text-yellow-600 font-black">s</span>
+                        <div>
+                            <!-- Countdown (First Player) -->
+                            <div x-show="timerMode === 'countdown' && timerRunning" x-cloak
+                                 class="bg-gold/10 border border-gold/40 rounded-lg p-4 text-center">
+                                <span class="fx-badge bg-gold text-canvas mb-1">Thinking Time</span>
+                                <div class="fx-tabular text-5xl font-extrabold leading-none mt-1" :class="timerSeconds <= 5 ? 'text-friction' : 'text-gold'">
+                                    <span x-text="timerSeconds"></span><span class="text-2xl opacity-60">s</span>
                                 </div>
                             </div>
 
-                            <!-- Countup Timer - It's My Turn -->
+                            <!-- Countup (My Turn) -->
                             <div x-show="timerMode === 'countup' && isMyTurn" x-cloak
-                                 class="bg-blue-900/30 border-2 md:border-4 border-blue-500 rounded-2xl md:rounded-[2.5rem] p-4 md:p-10 text-center animate-pulse shadow-2xl">
-                                <p class="text-blue-400 text-lg md:text-3xl font-black uppercase tracking-widest mb-2 md:mb-6">Your Turn!</p>
-                                <div class="flex items-center justify-center gap-2 md:gap-4">
-                                    <span class="text-6xl md:text-9xl font-mono font-black" :class="timerSeconds >= 20 ? 'text-red-500' : timerSeconds >= 10 ? 'text-yellow-400' : 'text-white'" x-text="timerSeconds"></span>
-                                    <span class="text-2xl md:text-4xl text-slate-500 font-black">s</span>
+                                 class="bg-signal/10 border-2 border-signal rounded-lg p-4 text-center">
+                                <span class="fx-badge bg-signal text-canvas mb-1">● Your Turn</span>
+                                <div class="fx-tabular text-5xl font-extrabold leading-none mt-1" :class="timerSeconds >= 20 ? 'text-friction' : (timerSeconds >= 10 ? 'text-gold' : 'text-white')">
+                                    <span x-text="timerSeconds"></span><span class="text-2xl opacity-60">s</span>
                                 </div>
+                                <p class="text-xs text-slate-400 mt-1.5">Aim close to #{{ $game->top_answers_count }} — avoid Friction</p>
                             </div>
 
-                            <!-- Countup Timer - Waiting for another player -->
+                            <!-- Waiting for another player -->
                             <div x-show="timerMode === 'countup' && !isMyTurn" x-cloak
-                                 class="bg-slate-900/50 border border-white/5 rounded-2xl md:rounded-3xl p-4 md:p-8 text-center">
-                                <p class="text-slate-500 text-[10px] md:text-sm font-black uppercase tracking-widest mb-1">Waiting for</p>
-                                <p class="text-xl md:text-3xl font-black text-white uppercase tracking-tight">{{ $currentTurnPlayerName ?? 'Next Player' }}</p>
+                                 class="fx-card p-3.5 text-center">
+                                <span class="fx-kicker">Waiting For</span>
+                                <p class="text-lg font-bold text-white mt-0.5">{{ $currentTurnPlayerName ?? 'Next Player' }}</p>
                             </div>
                         </div>
                     </template>
 
-                    <!-- Turn order -->
-                    <div class="bg-slate-900/50 border border-white/5 rounded-2xl md:rounded-[2.5rem] p-4 md:p-10 shadow-xl">
-                        <p class="text-slate-500 text-[10px] md:text-sm font-black uppercase tracking-widest mb-3 md:mb-10 text-center">Answer Order</p>
-                        <div class="flex flex-wrap justify-center gap-2 md:gap-4">
+                    <!-- Compact Answer Order Strip -->
+                    <div class="fx-card p-3">
+                        <p class="fx-kicker text-center mb-2">Answer Order</p>
+                        <div class="flex flex-wrap justify-center gap-1.5">
                             @foreach($turnOrder as $index => $p)
                                 @php $isCurrent = $p->id === $currentTurnPlayerId; @endphp
-                                <div class="flex items-center gap-2 md:gap-4 px-3 py-1.5 md:px-6 md:py-3.5 rounded-xl md:rounded-2xl text-sm md:text-2xl font-black transition-all duration-500
-                                            {{ $p->id === $player->id ? 'bg-blue-600 shadow-lg md:shadow-xl shadow-blue-500/20 ring-2 md:ring-4 ring-white/20' : ($isCurrent ? 'bg-green-600 ring-2 md:ring-[6px] ring-green-400 shadow-lg md:shadow-2xl shadow-green-500/30' : 'bg-slate-800 opacity-40 grayscale-[0.5]') }}">
-                                    <span class="opacity-30">{{ $index + 1 }}.</span>
+                                <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-bold border
+                                    {{ $isCurrent ? 'bg-signal text-canvas border-signal' : ($p->id === $player->id ? 'bg-surface-elev text-white border-white/25' : 'bg-canvas text-slate-400 border-white/10') }}">
+                                    <span class="w-2 h-2 rounded-full" style="background-color: {{ $isCurrent ? '#090B10' : $p->color }}"></span>
                                     <span>{{ $p->name }}</span>
-                                    @if($isCurrent)
-                                        <span class="text-xs md:text-3xl ml-1 md:ml-2">⬅</span>
-                                    @endif
                                 </div>
                             @endforeach
                         </div>
-                        @if($myTurnPosition)
-                            <p class="text-slate-400 text-xs md:text-lg font-black mt-4 md:mt-12 text-center uppercase tracking-widest">
-                                You are <span class="text-white">#{{ $myTurnPosition }}</span> in the rotation
-                            </p>
-                        @endif
                     </div>
 
-                    <!-- Answer input or submitted status -->
-                    <div class="mt-4 md:mt-6">
+                    <!-- Answer Input / Submitted State -->
+                    <div class="mt-auto space-y-3 pt-2">
                         @if($hasSubmitted)
-                            <div class="bg-green-500/10 border-2 border-green-500/30 rounded-2xl md:rounded-[2.5rem] p-6 md:p-10 text-center shadow-2xl">
-                                <div class="w-12 h-12 md:w-20 md:h-20 mx-auto mb-3 md:mb-6 rounded-full bg-green-500 flex items-center justify-center shadow-lg shadow-green-500/20">
-                                    <svg class="w-6 h-6 md:w-10 md:h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/>
-                                    </svg>
-                                </div>
-                                <p class="text-green-400 text-[10px] md:text-sm font-black uppercase tracking-widest mb-1 md:mb-2">Answer Submitted!</p>
-                                <p class="text-2xl md:text-4xl font-black tracking-tight text-white leading-tight">"{{ $submittedAnswer }}"</p>
+                            <div class="bg-safe/10 border border-safe/40 rounded-lg p-5 text-center space-y-2">
+                                <span class="fx-badge bg-safe text-canvas">✓ Locked In</span>
+                                <p class="text-2xl font-extrabold text-white break-words">"{{ $submittedAnswer }}"</p>
+                                <p class="text-xs text-slate-400">Waiting for remaining players...</p>
                             </div>
                         @else
-                            <div class="space-y-3 md:space-y-6">
-                                <div class="relative group">
-                                    <input type="text"
-                                           wire:model.live="answerText"
-                                           x-model="answerText"
-                                           wire:keydown.enter="submitAnswer"
-                                           placeholder="TYPE YOUR ANSWER..."
-                                           autofocus
-                                           class="w-full bg-slate-900 border-2 md:border-4 border-slate-800 rounded-2xl md:rounded-[2rem] px-4 py-5 md:px-8 md:py-10 text-xl md:text-4xl font-black text-center uppercase tracking-tight
-                                                  focus:border-blue-600 focus:outline-none focus:ring-0 transition-all shadow-inner
-                                                  placeholder-slate-700">
-                                </div>
-
-                                @if($player->canUseDouble())
-                                    <label class="flex items-center justify-center gap-3 md:gap-4 cursor-pointer group bg-slate-900/50 p-3 md:p-6 rounded-xl md:rounded-[1.5rem] border-2 border-transparent hover:border-yellow-500/30 transition">
-                                        <input type="checkbox"
-                                               wire:model="useDouble"
-                                               class="w-6 h-6 md:w-8 md:h-8 rounded bg-slate-800 border-slate-700 text-yellow-500 focus:ring-offset-0 focus:ring-yellow-500 transition cursor-pointer">
-                                        <div class="flex flex-col">
-                                            <span class="text-yellow-500 font-black text-sm md:text-xl uppercase tracking-tighter leading-none">Use 2x Double</span>
-                                            <span class="text-slate-500 text-[10px] md:text-sm font-bold uppercase tracking-widest">Single Use Only</span>
-                                        </div>
-                                    </label>
-                                @endif
-
-                                <button @click="$wire.submitAnswer()"
-                                        :disabled="!answerText || answerText.trim().length === 0"
-                                        class="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-30 disabled:grayscale disabled:cursor-not-allowed
-                                               py-5 md:py-8 rounded-2xl md:rounded-[2rem] font-black text-xl md:text-3xl uppercase tracking-widest transition-all shadow-xl border-b-4 md:border-b-8 border-blue-800 active:translate-y-1 active:border-b-0">
-                                    Submit Answer
-                                </button>
+                            <div>
+                                <label class="block fx-kicker mb-1.5">Your Answer</label>
+                                <input type="text"
+                                       wire:model.live="answerText"
+                                       x-model="answerText"
+                                       wire:keydown.enter="submitAnswer"
+                                       placeholder="Type your answer..."
+                                       autofocus
+                                       class="fx-input text-center text-xl font-bold !py-3.5 border-white/20 focus:border-signal">
                             </div>
+
+                            @if($player->canUseDouble())
+                                <label class="flex items-center justify-between gap-3 cursor-pointer bg-gold/10 border border-gold/35 rounded-lg px-4 py-3">
+                                    <div>
+                                        <div class="text-sm font-bold text-gold">Activate {{ $game->double_multiplier }}× Double</div>
+                                        <div class="text-[11px] text-slate-400">Doubles points or Friction penalty</div>
+                                    </div>
+                                    <input type="checkbox"
+                                           wire:model="useDouble"
+                                           class="w-5 h-5 rounded bg-canvas border-gold/60 text-gold focus:ring-0 cursor-pointer">
+                                </label>
+                            @endif
+
+                            <button @click="$wire.submitAnswer()"
+                                    :disabled="!answerText || answerText.trim().length === 0"
+                                    class="fx-btn fx-btn-primary w-full !py-3.5 !text-sm">
+                                Lock In Answer &rarr;
+                            </button>
                         @endif
                     </div>
                 </div>
 
             @elseif(in_array($roundStatus, ['revealing', 'friction']))
-                <!-- Revealing answers -->
-                <div class="flex-1 flex flex-col items-center justify-center text-center py-12">
-                    <div class="mb-12">
-                        <div class="inline-block bg-slate-900/50 border border-white/5 px-4 py-1.5 rounded-xl text-sm font-black text-slate-500 uppercase tracking-widest mb-4">
-                            Round {{ $currentRoundNumber }}
-                        </div>
-                        <h1 class="text-4xl font-black leading-tight tracking-tight mb-4">{{ $currentRound->category->title }}</h1>
+                <div class="flex-1 flex flex-col items-center justify-center text-center gap-5 py-8">
+                    <div>
+                        <span class="fx-kicker">Round {{ $currentRoundNumber }} · Reveal</span>
+                        <h1 class="fx-display text-3xl text-white leading-tight mt-1">{{ $currentRound->category->title }}</h1>
                     </div>
 
-                    <div class="w-full max-w-2xl bg-slate-900/50 border border-white/5 rounded-[3rem] p-12 shadow-2xl relative overflow-hidden">
-                        <div class="absolute inset-0 bg-gradient-to-br from-blue-500/5 to-transparent pointer-events-none"></div>
-                        <p class="text-slate-500 text-lg font-black uppercase tracking-widest mb-8">Answers being revealed</p>
-                        
+                    <div class="fx-card p-6 w-full space-y-2">
+                        <p class="fx-kicker">Your Answer</p>
                         @if($submittedAnswer)
-                            <div class="text-sm font-black text-slate-500 uppercase tracking-widest mb-2">Your answer</div>
-                            <div class="text-5xl font-black text-white leading-tight tracking-tight break-words">"{{ $submittedAnswer }}"</div>
+                            <div class="text-2xl font-extrabold text-white break-words">"{{ $submittedAnswer }}"</div>
                         @else
-                            <p class="text-2xl text-slate-600 italic">No answer submitted</p>
+                            <p class="text-base text-slate-500">No answer submitted</p>
                         @endif
                     </div>
 
-                    <p class="text-2xl text-white/20 font-black uppercase tracking-[0.3em] mt-16 animate-pulse">Watch the presentation!</p>
+                    <p class="fx-kicker text-signal">Watch the presentation screen</p>
                 </div>
 
             @elseif($roundStatus === 'scoring')
-                <!-- Scoring -->
-                <div class="flex-1 flex flex-col items-center justify-center text-center py-12">
-                    <div class="inline-block bg-slate-900/50 border border-white/5 px-6 py-2 rounded-2xl text-xl font-black text-slate-400 uppercase tracking-[0.3em] mb-12">
-                        Round Complete
-                    </div>
+                <div class="flex-1 flex flex-col items-center justify-center text-center gap-5 py-8">
+                    <span class="fx-badge bg-safe/10 text-safe border border-safe/35">Round Complete</span>
 
-                    <div class="bg-slate-800 border-b-8 border-slate-900 rounded-[3rem] p-12 shadow-2xl w-full max-w-sm flex flex-col items-center">
-                        <div class="text-xl font-black mb-6 px-6 py-2 rounded-xl shadow-lg" style="background-color: {{ $player->color }}; color: {{ getContrastColor($player->color) }}">
+                    <div class="fx-card p-6 w-full max-w-xs flex flex-col items-center gap-3">
+                        <span class="px-3 py-1 rounded text-sm font-extrabold uppercase tracking-wide"
+                              style="background-color: {{ $player->color }}; color: {{ getContrastColor($player->color) }}">
                             {{ $player->name }}
-                        </div>
-                        <div class="text-[8rem] md:text-[10rem] font-black tracking-tighter leading-none mb-4">{{ $player->total_score }}</div>
-                        <div class="text-slate-500 text-xl font-bold uppercase tracking-[0.2em]">Current Score</div>
+                        </span>
+                        <div class="fx-tabular text-6xl font-extrabold text-white leading-none">{{ $player->total_score }}</div>
+                        <span class="fx-kicker">Current Score</span>
                     </div>
 
-                    <p class="text-xl text-slate-500 font-black italic mt-16 animate-pulse uppercase tracking-widest">Next round starting soon...</p>
+                    <p class="fx-kicker">Next round starting soon...</p>
                 </div>
             @endif
 
         @elseif($gameStatus === 'completed')
-            <!-- Game over -->
-            <div class="flex-1 flex flex-col items-center justify-center text-center py-12">
-                <h2 class="text-5xl font-black mb-12 text-white/30 uppercase tracking-[0.4em]">Game Over</h2>
-                
-                <div class="bg-slate-800 border-b-8 border-slate-900 rounded-[4rem] p-16 shadow-2xl w-full max-w-md relative overflow-hidden flex flex-col items-center mb-16">
-                    <div class="absolute top-0 right-0 p-6 text-6xl opacity-20">🏆</div>
-                    <div class="text-2xl font-black mb-8 px-8 py-3 rounded-2xl shadow-xl" style="background-color: {{ $player->color }}; color: {{ getContrastColor($player->color) }}">
-                        {{ $player->name }}
-                    </div>
-                    <div class="text-[10rem] font-black tracking-tighter leading-none mb-4">{{ $player->total_score }}</div>
-                    <div class="text-2xl font-black text-slate-500 uppercase tracking-[0.2em]">Final Standing</div>
+            <div class="flex-1 flex flex-col items-center justify-center gap-5 py-6">
+                <div class="text-center">
+                    <p class="fx-kicker text-gold">Match Complete</p>
+                    <h2 class="fx-display text-4xl text-white">Final Standings</h2>
                 </div>
 
-                <div class="w-full max-w-2xl space-y-4">
-                    <p class="text-slate-500 text-sm font-black uppercase tracking-widest mb-4">Leaderboard</p>
+                <div class="fx-card p-6 w-full max-w-xs text-center flex flex-col items-center gap-2 border-gold/40">
+                    <span class="px-3 py-1 rounded text-sm font-extrabold uppercase tracking-wide"
+                          style="background-color: {{ $player->color }}; color: {{ getContrastColor($player->color) }}">
+                        {{ $player->name }}
+                    </span>
+                    <div class="fx-tabular text-6xl font-extrabold text-white leading-none mt-1">{{ $player->total_score }}</div>
+                    <span class="fx-kicker">Your Final Score</span>
+                </div>
+
+                <div class="fx-card p-4 w-full space-y-2">
+                    <p class="fx-kicker mb-1">Leaderboard</p>
                     @foreach($game->players->sortByDesc('total_score')->values() as $index => $p)
-                        @php $contrast = getContrastColor($p->color); @endphp
-                        <div class="flex items-center justify-between bg-slate-900/80 rounded-2xl px-8 py-5 border border-white/5 shadow-lg
-                                    {{ $p->id === $player->id ? 'ring-4 ring-blue-500 shadow-blue-500/20 scale-105 z-10' : 'opacity-60' }}">
-                            <div class="flex items-center gap-6">
-                                <span class="font-black text-3xl text-slate-500">{{ $index + 1 }}.</span>
-                                <div class="w-6 h-6 rounded-full shadow-inner border-2 border-white/10" style="background-color: {{ $p->color }}"></div>
-                                <span class="text-2xl font-black tracking-tight" style="color: {{ $p->color }}">{{ $p->name }}</span>
+                        <div class="fx-subcard px-3.5 py-2.5 flex items-center justify-between {{ $p->id === $player->id ? 'border-signal/60 bg-signal/[0.06]' : '' }}">
+                            <div class="flex items-center gap-2.5">
+                                <span class="fx-tabular text-xs font-bold text-slate-500 w-5">#{{ $index + 1 }}</span>
+                                <span class="w-2.5 h-2.5 rounded-full" style="background-color: {{ $p->color }}"></span>
+                                <span class="text-sm font-bold text-white">{{ $p->name }}</span>
                             </div>
-                            <span class="text-4xl font-black">{{ $p->total_score }}</span>
+                            <span class="fx-tabular text-lg font-extrabold text-white">{{ $p->total_score }}</span>
                         </div>
                     @endforeach
                 </div>
 
-                <a href="{{ route('player.join') }}"
-                   class="mt-20 w-full max-w-xs px-8 py-6 bg-blue-600 hover:bg-blue-500 rounded-2xl font-black text-2xl uppercase tracking-widest transition-all shadow-xl border-b-8 border-blue-800 active:translate-y-1 active:border-b-0 text-center">
-                    Play Again
+                <a href="{{ route('player.join') }}" class="fx-btn fx-btn-primary w-full !py-3">
+                    Join Another Game
                 </a>
             </div>
         @endif

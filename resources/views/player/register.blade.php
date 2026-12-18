@@ -1,36 +1,34 @@
 <x-layouts.app title="Join {{ $game->name }}">
-    <div class="min-h-screen flex items-center justify-center px-4">
-        <div class="w-full max-w-sm">
-            <div class="text-center mb-8">
-                <h1 class="text-3xl font-bold">{{ $game->name }}</h1>
-                <p class="text-slate-400 mt-2">Enter your name to join</p>
+    <div class="min-h-[calc(100vh-3.5rem)] flex items-center justify-center px-4 py-8">
+        <div class="w-full max-w-sm fx-card p-6 space-y-5">
+            <div class="text-center pb-4 border-b border-white/10">
+                <span class="fx-badge bg-surface-elev text-signal border border-white/10 mb-2">CODE {{ $game->join_code }}</span>
+                <h1 class="fx-display text-2xl text-white leading-tight">{{ $game->name }}</h1>
+                <p class="text-xs text-slate-400 mt-1">Enter your name to join</p>
             </div>
 
-            <form method="POST" action="{{ route('player.register', $game->join_code) }}" class="space-y-6">
+            <form method="POST" action="{{ route('player.register', $game->join_code) }}" class="space-y-4">
                 @csrf
                 <div>
+                    <label class="block fx-kicker mb-1.5">Your Name</label>
                     <input type="text"
                            name="name"
                            placeholder="Your name"
                            maxlength="255"
                            autofocus
-                           class="w-full text-center text-2xl
-                                  bg-slate-800 border-2 border-slate-600 rounded-xl px-6 py-4
-                                  focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50
-                                  placeholder-slate-500">
+                           class="fx-input text-center text-lg font-semibold !py-3">
                     @error('name')
-                        <p class="text-red-400 text-center mt-2">{{ $message }}</p>
+                        <p class="text-friction text-xs text-center mt-1.5">{{ $message }}</p>
                     @enderror
                 </div>
 
-                <button type="submit"
-                        class="w-full bg-blue-600 hover:bg-blue-700 py-4 rounded-xl font-bold text-xl transition">
-                    Join Game
+                <button type="submit" class="fx-btn fx-btn-primary w-full !py-3 !text-sm">
+                    Join Game &rarr;
                 </button>
             </form>
 
-            <div class="text-center mt-8">
-                <a href="{{ route('player.join') }}" class="text-slate-500 hover:text-slate-300 text-sm">
+            <div class="pt-3 border-t border-white/10 text-center">
+                <a href="{{ route('player.join') }}" class="text-xs text-slate-400 hover:text-white transition">
                     &larr; Enter a different code
                 </a>
             </div>

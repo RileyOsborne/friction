@@ -186,48 +186,45 @@ new #[Layout('components.layouts.app')] #[Title('Game Master Control')] class ex
     }
 }; ?>
 
-<div class="min-h-screen bg-slate-950 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white antialiased flex flex-col" wire:poll.10s="refreshAll">
-    <!-- Clean, minimal top nav -->
-    <div class="px-8 py-4 flex items-center justify-between sticky top-0 z-40 bg-slate-900/50 backdrop-blur-md border-b border-white/5">
-        <div class="flex items-center gap-6">
-            <span class="text-2xl font-title tracking-tighter opacity-80">
-                <span class="inline-flex items-baseline"><span class="text-white">FRIC</span><span class="text-red-500 ml-[0.04em]">TION</span></span>
-            </span>
-            <span class="w-px h-6 bg-slate-700"></span>
-            <h1 class="text-xl font-black text-white tracking-tighter uppercase leading-none flex items-center gap-3">
-                <span class="text-slate-500">GM</span> {{ $game->name }}
-            </h1>
-            
-            <div class="ml-6 flex items-center gap-1.5">
+<div class="min-h-screen flex flex-col" wire:poll.10s="refreshAll">
+    <!-- Single Unified GM Cockpit Header -->
+    <header class="h-14 px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-40 bg-canvas/95 border-b border-white/10">
+        <div class="flex items-center gap-3 sm:gap-4 min-w-0">
+            <a href="{{ route('games.index') }}" class="shrink-0">
+                <x-brand-logo size="text-xl" />
+            </a>
+            <span class="w-px h-5 bg-white/10 shrink-0 hidden sm:block"></span>
+            <h1 class="text-sm font-bold text-white truncate hidden sm:block">{{ $game->name }}</h1>
+
+            <div class="hidden md:flex items-center gap-1 ml-1">
                 @for($i = 1; $i <= $game->total_rounds; $i++)
-                    <div class="w-4 h-1.5 rounded-full {{ $i < $game->current_round ? 'bg-green-500' : ($i === $game->current_round ? 'bg-blue-500 shadow-[0_0_10px_rgba(59,130,246,0.5)]' : 'bg-slate-800') }}"></div>
+                    <div class="w-5 h-1.5 rounded-sm {{ $i < $game->current_round ? 'bg-safe' : ($i === $game->current_round ? 'bg-signal' : 'bg-surface-elev') }}"></div>
                 @endfor
             </div>
-            <span class="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-2">ROUND {{ $game->current_round }} OF {{ $game->total_rounds }}</span>
+            <span class="fx-tabular text-[11px] font-bold text-slate-400 shrink-0">
+                RD {{ $game->current_round }}/{{ $game->total_rounds }}
+            </span>
         </div>
 
-        <div class="flex items-center gap-4">
+        <div class="flex items-center gap-2 shrink-0">
             @if($game->join_code)
-                <div class="bg-slate-800/40 border border-white/5 rounded-xl px-4 py-2 flex items-center gap-3 shadow-inner">
-                    <span class="text-[10px] font-black uppercase tracking-widest text-slate-500">CODE</span>
-                    <span class="font-mono text-xl font-black text-blue-400 tracking-widest">{{ $game->join_code }}</span>
-                </div>
+                <span class="fx-badge bg-surface-elev text-white border border-white/15 hidden sm:inline-flex">
+                    CODE {{ $game->join_code }}
+                </span>
             @endif
-            <a href="{{ route('games.present', $game) }}" target="friction-presentation"
-               class="bg-purple-600 border-b-4 border-purple-800 hover:bg-purple-700 text-white px-6 py-2.5 rounded-xl font-black uppercase tracking-widest text-xs transition-all active:translate-y-1 active:border-b-0">
-                Presentation
+            <a href="{{ route('games.present', $game) }}" target="friction-presentation" class="fx-btn fx-btn-primary !py-1.5 !px-3">
+                Present
             </a>
-            <button wire:click="returnToSetup"
-                    class="bg-slate-800 border-b-4 border-slate-900 hover:bg-slate-700 text-slate-300 px-6 py-2.5 rounded-xl font-black uppercase tracking-widest text-xs transition-all active:translate-y-1 active:border-b-0">
-                Exit to Setup
+            <button wire:click="returnToSetup" class="fx-btn fx-btn-ghost !py-1.5 !px-3">
+                Exit Setup
             </button>
         </div>
-    </div>
+    </header>
 
-    <main class="flex-1 p-4 grid lg:grid-cols-12 gap-4 max-w-[1600px] mx-auto w-full items-start">
-        <!-- Main Game Area -->
-        <div class="lg:col-span-8 xl:col-span-9 space-y-4 flex flex-col">
-            <div class="relative flex-1 min-h-[250px]">
+    <main class="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 py-4 sm:py-5 grid grid-cols-1 lg:grid-cols-[1fr_290px] gap-4 sm:gap-5 items-start">
+        <!-- Main Cockpit Column -->
+        <div class="min-w-0 space-y-4">
+            <div>
                 @if($game->status === 'completed')
                     <livewire:gm.completed-game :game="$game" />
                 @else
@@ -245,87 +242,88 @@ new #[Layout('components.layouts.app')] #[Title('Game Master Control')] class ex
                 @endif
             </div>
 
-            <!-- Horizontal Answer Reference Panel -->
+            <!-- Compact GM Answer Reference Matrix -->
             @if($currentRound && in_array($currentRound->status, ['collecting', 'revealing', 'friction']))
-                <div class="bg-slate-900/50 rounded-[2rem] border border-white/5 p-5 backdrop-blur-xl shadow-2xl">
-                    <div class="flex items-center justify-between mb-4">
-                        <h3 class="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">CATEGORY: {{ $currentRound->category->title }}</h3>
-                        <div class="flex gap-4">
-                            <span class="text-[9px] font-black text-green-500 uppercase tracking-widest flex items-center gap-2">
-                                <span class="w-1.5 h-1.5 rounded-full bg-green-500"></span> TOP 10
-                            </span>
-                            <span class="text-[9px] font-black text-red-500 uppercase tracking-widest flex items-center gap-2">
-                                <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span> FRICTION
-                            </span>
+                <section class="fx-card p-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <span class="fx-kicker">GM Answer Key · {{ $currentRound->category->title }}</span>
+                        <div class="flex items-center gap-3 fx-tabular text-[11px] font-bold">
+                            <span class="text-safe">■ Top {{ $game->top_answers_count }}</span>
+                            <span class="text-friction">■ Friction ({{ $game->friction_penalty }})</span>
                         </div>
                     </div>
-                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-5 gap-2">
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5">
                         @foreach($answers as $answer)
-                            <div class="bg-slate-800/40 rounded-xl px-3 py-2 border {{ $answer->is_friction ? 'border-red-900/20' : 'border-slate-700/50' }} group hover:border-slate-600 transition shadow-inner">
-                                <div class="flex items-center justify-between mb-0.5">
-                                    <span class="text-[9px] font-black text-slate-500 uppercase">#{{ $answer->position }}</span>
-                                    <span class="text-[9px] font-black {{ $answer->points > 0 ? 'text-green-500' : 'text-red-500' }}">{{ $answer->points > 0 ? '+' : '' }}{{ $answer->points }}</span>
+                            <div class="rounded-md px-2.5 py-2 border {{ $answer->is_friction ? 'bg-[#2a1219] border-friction/55' : 'bg-surface-elev border-white/15' }}">
+                                <div class="flex items-center justify-between gap-1 mb-0.5">
+                                    <span class="fx-tabular text-[10px] font-bold {{ $answer->is_friction ? 'text-friction' : 'text-slate-400' }}">#{{ $answer->position }}</span>
+                                    <span class="fx-tabular text-[10px] font-bold {{ $answer->points > 0 ? 'text-safe' : 'text-friction' }}">{{ $answer->points > 0 ? '+' : '' }}{{ $answer->points }}</span>
                                 </div>
-                                <p class="text-[11px] font-black text-white uppercase tracking-tight truncate">{{ $answer->text }}</p>
+                                <p class="text-xs font-semibold text-white truncate" title="{{ $answer->text }}">{{ $answer->text }}</p>
+                            </div>
+                        @endforeach
+                    </div>
+                </section>
+            @endif
+        </div>
+
+        <!-- Right Rail: Live Leaderboard -->
+        <aside class="fx-card p-4 lg:sticky lg:top-[4.5rem]">
+            <div class="flex items-center justify-between mb-3.5">
+                <div>
+                    <p class="fx-kicker">Standings</p>
+                    <h2 class="fx-display text-lg text-white mt-0.5">Leaderboard</h2>
+                </div>
+                <span class="w-2 h-2 rounded-full bg-safe"></span>
+            </div>
+
+            <div class="space-y-2">
+                @foreach($activePlayers as $index => $player)
+                    <div class="fx-subcard px-3 py-2.5 flex items-center justify-between gap-2 group">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="fx-tabular text-xs font-bold text-slate-500 w-4 shrink-0">{{ $index + 1 }}</span>
+                            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: {{ $player->color }}"></span>
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-sm font-semibold text-white truncate">{{ $player->name }}</span>
+                                    @if($player->doublesRemaining() > 0)
+                                        <span class="fx-tabular text-[9px] font-bold px-1.5 py-0.5 rounded bg-gold/15 text-gold border border-gold/30 shrink-0">{{ $player->doublesRemaining() }}×2</span>
+                                    @endif
+                                </div>
+                                <div class="text-[10px] text-slate-500">
+                                    {{ $player->isGmCreated() ? 'GM Controlled' : ($player->isConnected() ? 'Connected' : 'Disconnected') }}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <span class="fx-tabular text-lg font-extrabold text-white">{{ $player->total_score }}</span>
+                            <button wire:click="confirmRemovePlayer('{{ $player->id }}')"
+                                    title="Remove player"
+                                    class="opacity-0 group-hover:opacity-100 text-slate-500 hover:text-friction transition p-1 cursor-pointer">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+
+            @if($removedPlayers->count() > 0)
+                <div class="mt-4 pt-4 border-t border-white/10">
+                    <p class="fx-kicker mb-2">Sideline</p>
+                    <div class="space-y-1.5">
+                        @foreach($removedPlayers as $player)
+                            <div class="flex items-center justify-between py-1.5 px-2.5 rounded-md bg-canvas border border-white/[0.06]">
+                                <span class="text-xs font-medium text-slate-500 line-through">{{ $player->name }}</span>
+                                <button wire:click="restorePlayer('{{ $player->id }}')" class="text-[11px] font-bold uppercase tracking-wider text-signal hover:text-white cursor-pointer">Restore</button>
                             </div>
                         @endforeach
                     </div>
                 </div>
             @endif
-        </div>
-
-        <!-- Sidebar Area -->
-        <div class="lg:col-span-4 xl:col-span-3 space-y-8">
-            <!-- Scoreboard -->
-            <div class="bg-slate-900/50 rounded-[2.5rem] border border-white/5 shadow-2xl p-8 sticky top-28 backdrop-blur-xl">
-                <h3 class="text-xs font-black uppercase tracking-[0.2em] text-slate-500 mb-6 flex items-center gap-2">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
-                    Leaderboard
-                </h3>
-                
-                <div class="space-y-3">
-                    @foreach($activePlayers as $index => $player)
-                        <div class="flex items-center justify-between group bg-slate-800/40 rounded-2xl p-4 border border-slate-700/50 hover:border-slate-600 transition shadow-inner">
-                            <div class="flex items-center gap-3">
-                                <div class="w-6 h-6 rounded-lg bg-slate-700/30 border border-slate-700 flex items-center justify-center text-[10px] font-black text-slate-500 shadow-inner">
-                                    {{ $index + 1 }}
-                                </div>
-                                <div class="flex flex-col">
-                                    <div class="flex items-center gap-2">
-                                        <div class="w-2.5 h-2.5 rounded-full shadow-[0_0_8px_rgba(255,255,255,0.1)]" style="background-color: {{ $player->color }}"></div>
-                                        <span class="text-sm font-black text-white uppercase tracking-tight">{{ $player->name }}</span>
-                                    </div>
-                                    @if($player->doublesRemaining() > 0)
-                                        <span class="text-[8px] font-black text-yellow-500 uppercase tracking-widest mt-0.5">{{ $player->doublesRemaining() }} DOUBLES REMAINING</span>
-                                    @endif
-                                </div>
-                            </div>
-                            <div class="flex items-center gap-2">
-                                <span class="text-xl font-black text-white tracking-tighter">{{ $player->total_score }}</span>
-                                <button wire:click="confirmRemovePlayer('{{ $player->id }}')" 
-                                        class="opacity-0 group-hover:opacity-100 text-slate-600 hover:text-red-500 transition px-1">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M6 18L18 6M6 6l12 12"/></svg>
-                                </button>
-                            </div>
-                        </div>
-                    @endforeach
-                </div>
-
-                @if($removedPlayers->count() > 0)
-                    <div class="mt-8 pt-6 border-t border-slate-800/50">
-                        <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-600 mb-3">On Sideline</h4>
-                        <div class="space-y-2">
-                            @foreach($removedPlayers as $player)
-                                <div class="flex items-center justify-between py-2 px-3 rounded-xl bg-slate-800/20 opacity-50 grayscale group hover:grayscale-0 hover:opacity-100 transition duration-300 border border-transparent hover:border-slate-700">
-                                    <span class="text-xs font-black uppercase text-slate-400 line-through">{{ $player->name }}</span>
-                                    <button wire:click="restorePlayer('{{ $player->id }}')" class="text-[10px] font-black uppercase text-blue-500 hover:text-blue-400">Restore</button>
-                                </div>
-                            @endforeach
-                        </div>
-                    </div>
-                @endif
-            </div>
-        </div>
+        </aside>
     </main>
 
     <!-- Remove Player Modal -->
@@ -333,22 +331,19 @@ new #[Layout('components.layouts.app')] #[Title('Game Master Control')] class ex
         @php $playerToRemove = $this->game->players()->find($confirmingRemovePlayerId); @endphp
         @if($playerToRemove)
             <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
-                <div class="fixed inset-0 bg-slate-900/90 backdrop-blur-xl transition-opacity" wire:click="cancelRemovePlayer"></div>
-                <div class="relative bg-slate-800 rounded-[3rem] shadow-2xl w-full max-w-md border border-white/5 p-12 text-center overflow-hidden">
-                    <div class="absolute -top-10 -right-10 w-40 h-40 bg-red-600/10 blur-[60px] rounded-full"></div>
-                    
-                    <div class="w-24 h-24 bg-red-600/10 rounded-full flex items-center justify-center mx-auto mb-8 border-2 border-red-600/20 relative z-10">
-                        <svg class="w-12 h-12 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                <div class="fixed inset-0 bg-black/75" wire:click="cancelRemovePlayer"></div>
+                <div class="relative fx-card w-full max-w-sm overflow-hidden">
+                    <div class="px-5 py-3.5 border-b border-white/10 bg-surface-elev">
+                        <h3 class="fx-display text-lg text-friction">Remove Player?</h3>
                     </div>
-                    
-                    <h3 class="text-3xl font-black text-white mb-4 uppercase tracking-tighter leading-none">REMOVE PLAYER?</h3>
-                    <p class="text-slate-400 mb-10 text-sm font-bold uppercase tracking-widest leading-relaxed">
-                        TEMPORARILY KICK <span class="text-white font-black" style="color: {{ $playerToRemove->color }}">{{ $playerToRemove->name }}</span> FROM THE GAME?
-                    </p>
-                    
-                    <div class="flex flex-col gap-4 relative z-10">
-                        <button wire:click="removePlayer" class="w-full bg-red-600 border-b-8 border-red-800 hover:bg-red-500 text-white py-5 rounded-2xl font-black uppercase tracking-widest transition-all active:translate-y-1 active:border-b-0 shadow-2xl shadow-red-600/20">Remove Now</button>
-                        <button wire:click="cancelRemovePlayer" class="w-full py-4 text-slate-600 font-black uppercase tracking-widest text-[10px] hover:text-white transition">Cancel Action</button>
+                    <div class="p-5">
+                        <p class="text-sm text-slate-300 mb-5">
+                            Move <strong class="text-white">{{ $playerToRemove->name }}</strong> to the sideline? You can restore them anytime.
+                        </p>
+                        <div class="flex justify-end gap-2.5">
+                            <button wire:click="cancelRemovePlayer" class="fx-btn fx-btn-ghost">Cancel</button>
+                            <button wire:click="removePlayer" class="fx-btn fx-btn-danger">Remove</button>
+                        </div>
                     </div>
                 </div>
             </div>

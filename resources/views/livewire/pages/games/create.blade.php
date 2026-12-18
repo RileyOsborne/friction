@@ -24,42 +24,31 @@ new #[Layout('components.layouts.app')] #[Title('Create Game')] class extends Co
     }
 }; ?>
 
-<div>
-    <div class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div class="mb-8">
-            <a href="{{ route('games.index') }}" class="text-slate-400 hover:text-white transition">
-                &larr; Back to Games
-            </a>
-            <h1 class="text-3xl font-bold mt-4">Create New Game</h1>
+<div class="max-w-xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div class="mb-6 pb-4 border-b border-white/10">
+        <a href="{{ route('games.index') }}" class="fx-kicker hover:text-white transition inline-flex items-center gap-1.5 mb-2">
+            &larr; Back to Games
+        </a>
+        <h1 class="fx-display text-3xl text-white leading-none">Create New Game</h1>
+    </div>
+
+    <form wire:submit="save" class="fx-card p-6 space-y-5">
+        <div>
+            <label class="block fx-kicker mb-1.5">Game Name</label>
+            <input type="text"
+                   wire:model="name"
+                   placeholder="Friday Game Night"
+                   autofocus
+                   class="fx-input">
+            @error('name') <p class="text-friction text-xs mt-1.5">{{ $message }}</p> @enderror
+            <p class="text-slate-400 mt-2 text-xs leading-relaxed">
+                Creating a game generates a join code for player devices. You can add players manually or let them join live.
+            </p>
         </div>
 
-        <form wire:submit="save" class="space-y-6">
-            <div class="bg-slate-800 rounded-xl p-6 border border-slate-700">
-                <div>
-                    <label class="block text-sm font-medium text-slate-300 mb-2">Game Name</label>
-                    <input type="text"
-                           wire:model="name"
-                           placeholder="Friday Game Night"
-                           autofocus
-                           class="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    @error('name') <span class="text-red-400 text-sm">{{ $message }}</span> @enderror
-                </div>
-
-                <p class="text-slate-400 mt-4 text-sm">
-                    After creating, you'll get a join code that players can use to join. You can also add players manually.
-                </p>
-            </div>
-
-            <div class="flex justify-end gap-4">
-                <a href="{{ route('games.index') }}"
-                   class="px-6 py-3 bg-slate-700 hover:bg-slate-600 rounded-lg font-semibold transition">
-                    Cancel
-                </a>
-                <button type="submit"
-                        class="px-8 py-3 bg-blue-600 hover:bg-blue-700 rounded-lg font-semibold transition">
-                    Create Game
-                </button>
-            </div>
-        </form>
-    </div>
+        <div class="flex justify-end gap-2.5 pt-2 border-t border-white/10">
+            <a href="{{ route('games.index') }}" class="fx-btn fx-btn-ghost">Cancel</a>
+            <button type="submit" class="fx-btn fx-btn-primary">Create Game &rarr;</button>
+        </div>
+    </form>
 </div>

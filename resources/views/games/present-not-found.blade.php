@@ -1,35 +1,22 @@
 <x-layouts.presentation title="Game Not Found">
-    <div class="min-h-screen flex items-center justify-center">
-        <div class="text-center max-w-2xl mx-auto px-8 animate-fade-in">
-            <!-- Friction Logo -->
-            <h1 class="text-8xl font-title mb-8">
-                <span class="inline-flex items-baseline"><span class="text-white">FRIC</span><span class="text-red-500 ml-[0.04em]">TION</span></span>
-            </h1>
+    <div class="w-screen h-screen flex items-center justify-center p-[2rem]">
+        <div class="fx-card p-[3.2rem] text-center max-w-[38rem] w-full animate-fade-in space-y-[1.4rem]">
+            <div>
+                <x-brand-logo size="text-[4rem]" />
+            </div>
 
-            <!-- Icon -->
-            <div class="w-32 h-32 mx-auto mb-8 rounded-full bg-slate-800/50 border border-slate-700 flex items-center justify-center">
-                <svg class="w-16 h-16 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.75 9.75l4.5 4.5m0-4.5l-4.5 4.5M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            <div class="w-[4.5rem] h-[4.5rem] mx-auto rounded-full bg-surface-elev border border-white/10 flex items-center justify-center">
+                <svg class="w-[2.2rem] h-[2.2rem] text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9.75 9.75l4.5 4.5m0-4.5l-4.5 4.5M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                 </svg>
             </div>
 
-            <!-- Message -->
-            <h2 class="text-4xl font-bold mb-4 text-slate-300">Game Not Found</h2>
-            <p class="text-xl text-slate-500 mb-12">
-                This game has been deleted or no longer exists.
-            </p>
-
-            <!-- Suggestion -->
-            <div class="bg-slate-800/50 rounded-xl p-6 border border-slate-700">
-                <p class="text-slate-400">
-                    The Game Master can close this window.
-                </p>
+            <div class="space-y-[0.5rem]">
+                <h1 class="fx-display text-[2.4rem] text-white leading-none">Game Not Found</h1>
+                <p class="text-[1.1rem] text-slate-400">This game has been deleted or no longer exists.</p>
             </div>
 
-            <!-- Subtle animation hint -->
-            <p class="text-slate-600 text-sm mt-8 animate-pulse-slow">
-                You can safely close this tab
-            </p>
+            <p class="fx-kicker !text-[0.8rem] pt-[0.5rem]">You can safely close this tab</p>
         </div>
     </div>
 </x-layouts.presentation>
