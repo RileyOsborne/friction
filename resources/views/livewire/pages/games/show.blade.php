@@ -922,14 +922,9 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
             </div>
 
             <!-- Top Answers + Live Friction Split -->
-            <div class="fx-subcard p-3.5 space-y-2">
+            <div class="fx-subcard p-3.5 space-y-2.5">
                 <div class="flex items-center justify-between gap-3">
-                    <div class="min-w-0">
-                        <span class="text-sm font-bold text-white block leading-tight">Top Answers</span>
-                        <span class="fx-tabular text-xs font-medium text-slate-300 mt-1 block">
-                            <span class="text-safe">#1–#{{ $topAnswersCount }} safe</span> · <span class="text-friction">#{{ $topAnswersCount + 1 }}–#{{ $maxAnswersPerCategory }} friction</span>
-                        </span>
-                    </div>
+                    <span class="text-sm font-bold text-white leading-tight">Top Answers</span>
                     <div class="flex items-center gap-1.5 shrink-0">
                         <button type="button"
                                 wire:click="adjustSetting('topAnswersCount', -1)"
@@ -943,6 +938,10 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                                 class="fx-stepper-btn"
                                 aria-label="Increase Top Answers">+</button>
                     </div>
+                </div>
+                <div class="pt-2 border-t border-white/10 flex items-center justify-between gap-2 fx-tabular text-xs font-semibold">
+                    <span class="text-safe whitespace-nowrap">#1–#{{ $topAnswersCount }} Safe</span>
+                    <span class="text-friction whitespace-nowrap">#{{ $topAnswersCount + 1 }}–#{{ $maxAnswersPerCategory }} Friction</span>
                 </div>
             </div>
 
