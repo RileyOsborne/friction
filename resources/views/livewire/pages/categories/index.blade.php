@@ -587,15 +587,21 @@ new #[Layout('components.layouts.app')] #[Title('Categories')] class extends Com
                                             @endif
                                         </td>
                                         <td class="px-4 py-3" wire:click.stop>
-                                            <select wire:change="setCategoryTopic('{{ $category->id }}', $event.target.value)"
-                                                    class="bg-transparent border-0 text-xs text-slate-300 focus:outline-none focus:ring-0 cursor-pointer hover:text-white -ml-1 py-0 pr-5">
-                                                <option value="" {{ !$category->topic_id ? 'selected' : '' }}>None</option>
-                                                @foreach($topics as $topic)
-                                                    <option value="{{ $topic->id }}" {{ $category->topic_id === $topic->id ? 'selected' : '' }}>
-                                                        {{ $topic->name }}
-                                                    </option>
-                                                @endforeach
-                                            </select>
+                                            @php
+                                                $rowTopicOptions = array_merge(
+                                                    [['value' => '', 'label' => 'None']],
+                                                    $topics->map(fn($t) => ['value' => $t->id, 'label' => $t->name])->values()->all()
+                                                );
+                                            @endphp
+                                            <x-fx-select
+                                                :options="$rowTopicOptions"
+                                                :value="$category->topic_id"
+                                                placeholder="None"
+                                                :compact="true"
+                                                :min-menu-width="180"
+                                                trigger-class="bg-transparent border border-transparent hover:border-white/15 hover:bg-surface text-slate-300 hover:text-white -ml-2"
+                                                on-select="$wire.setCategoryTopic('{{ $category->id }}', value)"
+                                            />
                                         </td>
                                         <td class="px-4 py-3 text-center fx-tabular text-xs font-bold">
                                             <span class="{{ $category->base_count >= 10 ? 'text-safe' : 'text-gold' }}">

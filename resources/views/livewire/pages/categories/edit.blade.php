@@ -187,13 +187,19 @@ new #[Layout('components.layouts.app')] #[Title('Edit Category')] class extends 
 
                 <div class="sm:col-span-4">
                     <label class="block fx-kicker mb-1.5">Topic</label>
-                    <select wire:model.live="topicId" class="fx-input cursor-pointer">
-                        <option value="">No topic</option>
-                        @foreach($topics as $topic)
-                            <option value="{{ $topic->id }}">{{ $topic->name }}</option>
-                        @endforeach
-                        <option value="__new__">+ Create new topic...</option>
-                    </select>
+                    @php
+                        $editTopicOptions = array_merge(
+                            [['value' => '', 'label' => 'No topic']],
+                            $topics->map(fn($t) => ['value' => $t->id, 'label' => $t->name])->values()->all(),
+                            [['value' => '__new__', 'label' => '+ Create new topic...', 'tone' => 'action']]
+                        );
+                    @endphp
+                    <x-fx-select
+                        :options="$editTopicOptions"
+                        :value="$topicId"
+                        placeholder="No topic"
+                        on-select="$wire.set('topicId', value)"
+                    />
                 </div>
             </div>
 

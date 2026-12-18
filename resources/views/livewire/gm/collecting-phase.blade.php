@@ -261,17 +261,27 @@ new class extends Component {
                 @if($existingAnswer)
                     <div class="mt-2 pt-2 border-t border-white/[0.08] flex items-center gap-2">
                         <span class="fx-kicker !text-[9px] shrink-0">Match</span>
-                        <select wire:change="overrideAnswerMatch('{{ $player->id }}', $event.target.value)"
-                                class="fx-input !py-1 !px-2 text-xs flex-1 min-w-0 {{ $existingAnswer['is_on_list'] ? ($existingAnswer['is_friction'] ? 'border-friction/45 text-friction' : 'border-safe/40 text-safe') : 'text-slate-300' }}">
-                            <option value="" @selected($existingAnswer['answer_id'] === null)>
-                                Off List ({{ $game->not_on_list_penalty }} pts)
-                            </option>
-                            @foreach($answerOptions as $answer)
-                                <option value="{{ $answer->id }}" @selected($existingAnswer['answer_id'] === $answer->id)>
-                                    #{{ $answer->position }} {{ $answer->display_text }} ({{ $answer->points > 0 ? '+' : '' }}{{ $answer->points }}{{ $answer->is_friction ? ' · Friction' : '' }})
-                                </option>
-                            @endforeach
-                        </select>
+                        @php
+                            $matchSelectOptions = array_merge(
+                                [['value' => '', 'label' => 'Off List (' . $game->not_on_list_penalty . ' pts)', 'tone' => 'default']],
+                                $answerOptions->map(fn($a) => [
+                                    'value' => $a->id,
+                                    'label' => '#' . $a->position . ' ' . $a->display_text . ' (' . ($a->points > 0 ? '+' : '') . $a->points . ($a->is_friction ? ' · Friction' : '') . ')',
+                                    'tone' => $a->is_friction ? 'friction' : 'safe',
+                                ])->values()->all()
+                            );
+                        @endphp
+                        <div class="flex-1 min-w-0">
+                            <x-fx-select
+                                :options="$matchSelectOptions"
+                                :value="$existingAnswer['answer_id']"
+                                :placeholder="'Off List (' . $game->not_on_list_penalty . ' pts)'"
+                                :compact="true"
+                                :min-menu-width="260"
+                                trigger-class="bg-canvas border {{ $existingAnswer['is_on_list'] ? ($existingAnswer['is_friction'] ? 'border-friction/45 text-friction' : 'border-safe/40 text-safe') : 'border-white/15 text-slate-300' }}"
+                                on-select="$wire.overrideAnswerMatch('{{ $player->id }}', value)"
+                            />
+                        </div>
                     </div>
                 @endif
             </div>

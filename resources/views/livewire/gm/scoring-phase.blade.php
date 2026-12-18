@@ -126,15 +126,25 @@ new class extends Component {
                             </div>
                         </div>
                         <div x-show="editing" x-cloak class="space-y-1.5">
-                            <select @change="$wire.correctAnswer('{{ $player->id }}', $event.target.value); editing = false"
-                                    class="fx-input !py-1 !px-2 text-xs">
-                                <option value="" {{ ($pa['answer']?->id ?? null) === null ? 'selected' : '' }}>Off List ({{ $game->not_on_list_penalty }} pts)</option>
-                                @foreach($answers as $answer)
-                                    <option value="{{ $answer->id }}" {{ ($pa['answer']?->id ?? null) === $answer->id ? 'selected' : '' }}>
-                                        #{{ $answer->position }} {{ $answer->display_text }}
-                                    </option>
-                                @endforeach
-                            </select>
+                            @php
+                                $scoringSelectOptions = array_merge(
+                                    [['value' => '', 'label' => 'Off List (' . $game->not_on_list_penalty . ' pts)', 'tone' => 'default']],
+                                    $answers->map(fn($a) => [
+                                        'value' => $a->id,
+                                        'label' => '#' . $a->position . ' ' . $a->display_text,
+                                        'tone' => $a->is_friction ? 'friction' : 'safe',
+                                    ])->values()->all()
+                                );
+                            @endphp
+                            <x-fx-select
+                                :options="$scoringSelectOptions"
+                                :value="$pa['answer']?->id"
+                                :placeholder="'Off List (' . $game->not_on_list_penalty . ' pts)'"
+                                :compact="true"
+                                :min-menu-width="240"
+                                trigger-class="bg-canvas border border-white/15 text-slate-200"
+                                on-select="$wire.correctAnswer('{{ $player->id }}', value); editing = false"
+                            />
                             <button @click="editing = false" class="text-[10px] font-bold uppercase text-slate-500 hover:text-white cursor-pointer">Cancel</button>
                         </div>
                     @else

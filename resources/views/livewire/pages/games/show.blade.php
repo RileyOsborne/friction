@@ -803,12 +803,18 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                     </svg>
                 </div>
                 <div class="sm:col-span-5">
-                    <select wire:model.live="topicFilter" class="fx-input cursor-pointer">
-                        <option value="">All Topic Groups</option>
-                        @foreach($topics as $topic)
-                            <option value="{{ $topic->id }}">{{ $topic->name }}</option>
-                        @endforeach
-                    </select>
+                    @php
+                        $topicFilterOptions = array_merge(
+                            [['value' => '', 'label' => 'All Topic Groups']],
+                            $topics->map(fn($t) => ['value' => $t->id, 'label' => $t->name])->values()->all()
+                        );
+                    @endphp
+                    <x-fx-select
+                        :options="$topicFilterOptions"
+                        :value="$topicFilter"
+                        placeholder="All Topic Groups"
+                        on-select="$wire.set('topicFilter', value)"
+                    />
                 </div>
             </div>
 
@@ -829,27 +835,28 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                                 if ($cat->id === $selectedCategoryId) return true;
                                 return !in_array($cat->id, array_values($roundCategories));
                             });
+                            $roundCategoryOptions = array_merge(
+                                [['value' => '', 'label' => 'Select category...']],
+                                $availableCategories->map(fn($c) => ['value' => $c->id, 'label' => $c->title])->values()->all(),
+                                [['value' => '__new__', 'label' => '+ Create New Category', 'tone' => 'action']]
+                            );
                         @endphp
 
-                        <div class="grid grid-cols-[2.5rem_1fr_2.5rem] gap-2 items-center">
+                        <div wire:key="round-slot-{{ $i }}" class="grid grid-cols-[2.5rem_1fr_2.5rem] gap-2 items-center">
                             <div class="h-10 rounded-md flex items-center justify-center fx-tabular text-xs font-bold border {{ $selectedCategoryId ? 'bg-safe/10 border-safe/35 text-safe' : 'bg-canvas border-white/12 text-slate-400' }}">
                                 {{ str_pad((string) $i, 2, '0', STR_PAD_LEFT) }}
                             </div>
 
-                            <div class="relative min-w-0">
-                                <select wire:change="setRoundCategory({{ $i }}, $event.target.value)"
-                                        class="fx-input !py-2.5 pr-8 text-sm truncate cursor-pointer appearance-none {{ $selectedCategoryId ? 'border-white/20 text-white' : 'border-dashed border-white/18 text-slate-400' }}">
-                                    <option value="">Select category...</option>
-                                    @foreach($availableCategories as $category)
-                                        <option value="{{ $category->id }}" {{ $selectedCategoryId === $category->id ? 'selected' : '' }}>
-                                            {{ $category->title }}
-                                        </option>
-                                    @endforeach
-                                    <option value="__new__">+ Create New Category</option>
-                                </select>
-                                <svg class="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-                                </svg>
+                            <div class="min-w-0">
+                                <x-fx-select
+                                    :options="$roundCategoryOptions"
+                                    :value="$selectedCategoryId"
+                                    placeholder="Select category..."
+                                    :searchable="true"
+                                    :min-menu-width="280"
+                                    trigger-class="!py-2.5 text-sm {{ $selectedCategoryId ? 'border-white/20 text-white' : 'border-dashed border-white/18 text-slate-400' }}"
+                                    on-select="$wire.setRoundCategory({{ $i }}, value)"
+                                />
                             </div>
 
                             <button wire:click="randomCategory({{ $i }})"
@@ -1126,13 +1133,19 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                         </div>
                         <div class="sm:col-span-5">
                             <label class="block fx-kicker mb-1">Topic Group</label>
-                            <select wire:model.live="categoryTopicId" class="fx-input cursor-pointer">
-                                <option value="">No Topic Group</option>
-                                @foreach($topics as $topic)
-                                    <option value="{{ $topic->id }}">{{ $topic->name }}</option>
-                                @endforeach
-                                <option value="__new__">+ Create New Topic...</option>
-                            </select>
+                            @php
+                                $modalTopicOptions = array_merge(
+                                    [['value' => '', 'label' => 'No Topic Group']],
+                                    $topics->map(fn($t) => ['value' => $t->id, 'label' => $t->name])->values()->all(),
+                                    [['value' => '__new__', 'label' => '+ Create New Topic...', 'tone' => 'action']]
+                                );
+                            @endphp
+                            <x-fx-select
+                                :options="$modalTopicOptions"
+                                :value="$categoryTopicId"
+                                placeholder="No Topic Group"
+                                on-select="$wire.set('categoryTopicId', value)"
+                            />
                         </div>
                     </div>
 
