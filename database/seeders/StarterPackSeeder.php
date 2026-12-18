@@ -45,6 +45,8 @@ class StarterPackSeeder extends Seeder
                         'user_id' => $userId,
                     ],
                     [
+                        'source' => $catData['source'] ?? null,
+                        'as_of' => $catData['as_of'] ?? null,
                         'description' => $catData['description'] ?? null,
                         'topic_id' => $topicId,
                         'is_starter' => true,

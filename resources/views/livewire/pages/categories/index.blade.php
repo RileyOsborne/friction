@@ -527,9 +527,12 @@ new #[Layout('components.layouts.app')] #[Title('Categories')] class extends Com
                                 @foreach($categories as $category)
                                     <tr class="hover:bg-surface-elev/70 transition">
                                         <td class="px-4 py-3">
-                                            <a href="{{ route('categories.show', $category) }}" class="font-semibold text-white hover:text-signal transition">
+                                            <a href="{{ route('categories.show', $category) }}" class="font-semibold text-white hover:text-signal transition block">
                                                 {{ $category->title }}
                                             </a>
+                                            @if($category->attribution)
+                                                <span class="fx-tabular text-[11px] text-slate-400 block mt-0.5">{{ $category->attribution }}</span>
+                                            @endif
                                         </td>
                                         <td class="px-4 py-3" wire:click.stop>
                                             <select wire:change="setCategoryTopic('{{ $category->id }}', $event.target.value)"

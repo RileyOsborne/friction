@@ -63,5 +63,14 @@ class SoftDeletesTest extends TestCase
         (new StarterPackSeeder())->run($user->id);
         $this->assertSame($initialCount, $user->categories()->where('is_starter', true)->count());
         $this->assertGreaterThan(0, $user->topics()->count());
+
+        // Every starter category should include structured source & as_of metadata
+        $netflix = $user->categories()->where('title', 'Most Streamed TV Shows on Netflix')->first();
+        $this->assertNotNull($netflix);
+        $this->assertSame('Netflix Top 10', $netflix->source);
+        $this->assertSame('Dec 2024', $netflix->as_of);
+        $this->assertSame('Netflix Top 10 · As of Dec 2024', $netflix->attribution);
+        $this->assertSame(0, $user->categories()->where('is_starter', true)->whereNull('source')->count());
+        $this->assertSame(0, $user->categories()->where('is_starter', true)->whereNull('as_of')->count());
     }
 }

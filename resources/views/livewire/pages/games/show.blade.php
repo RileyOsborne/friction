@@ -38,6 +38,8 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
 
     public bool $showCategoryModal = false;
     public string $categoryTitle = '';
+    public string $categorySource = '';
+    public string $categoryAsOf = '';
     public string $categoryDescription = '';
     public ?string $categoryTopicId = null;
     public string $newTopicName = '';
@@ -225,6 +227,8 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
     public function resetCategoryForm(): void
     {
         $this->categoryTitle = '';
+        $this->categorySource = '';
+        $this->categoryAsOf = '';
         $this->categoryDescription = '';
         $this->categoryTopicId = null;
         $this->newTopicName = '';
@@ -263,6 +267,9 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
     {
         $this->validate([
             'categoryTitle' => 'required|string|max:255',
+            'categorySource' => 'required|string|max:255',
+            'categoryAsOf' => 'required|string|max:100',
+            'categoryDescription' => 'nullable|string',
             'categoryAnswers.1' => 'required|string|max:255',
             'categoryAnswers.2' => 'required|string|max:255',
             'categoryAnswers.3' => 'required|string|max:255',
@@ -273,6 +280,9 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
             'categoryAnswers.8' => 'required|string|max:255',
             'categoryAnswers.9' => 'required|string|max:255',
             'categoryAnswers.10' => 'required|string|max:255',
+        ], [
+            'categorySource.required' => 'Please enter a ranking source (e.g. Box Office Mojo, USDA).',
+            'categoryAsOf.required' => 'Please enter an "As Of" date or timeframe (e.g. Dec 2024, All-Time).',
         ]);
 
         $topicId = $this->categoryTopicId;
@@ -282,8 +292,10 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
         }
 
         $category = auth()->user()->categories()->create([
-            'title' => $this->categoryTitle,
-            'description' => $this->categoryDescription ?: null,
+            'title' => trim($this->categoryTitle),
+            'source' => trim($this->categorySource),
+            'as_of' => trim($this->categoryAsOf),
+            'description' => trim($this->categoryDescription) ?: null,
             'topic_id' => $topicId,
         ]);
 
@@ -1108,8 +1120,9 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                 <form wire:submit="saveCategory" class="flex-1 overflow-y-auto p-5 space-y-5 custom-scrollbar">
                     <div class="grid sm:grid-cols-12 gap-3">
                         <div class="sm:col-span-7">
-                            <label class="block fx-kicker mb-1">Category Title</label>
+                            <label class="block fx-kicker mb-1">Category Title <span class="text-friction">*</span></label>
                             <input type="text" wire:model="categoryTitle" placeholder="e.g. Top 10 Highest-Grossing Games" class="fx-input">
+                            @error('categoryTitle') <p class="text-friction text-xs mt-1">{{ $message }}</p> @enderror
                         </div>
                         <div class="sm:col-span-5">
                             <label class="block fx-kicker mb-1">Topic Group</label>
@@ -1121,6 +1134,24 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                                 <option value="__new__">+ Create New Topic...</option>
                             </select>
                         </div>
+                    </div>
+
+                    <div class="grid sm:grid-cols-12 gap-3">
+                        <div class="sm:col-span-7">
+                            <label class="block fx-kicker mb-1">Source <span class="text-friction">*</span></label>
+                            <input type="text" wire:model="categorySource" placeholder="e.g. Box Office Mojo, Netflix Top 10" class="fx-input">
+                            @error('categorySource') <p class="text-friction text-xs mt-1">{{ $message }}</p> @enderror
+                        </div>
+                        <div class="sm:col-span-5">
+                            <label class="block fx-kicker mb-1">As Of <span class="text-friction">*</span></label>
+                            <input type="text" wire:model="categoryAsOf" placeholder="e.g. Dec 2024, All-Time" class="fx-input">
+                            @error('categoryAsOf') <p class="text-friction text-xs mt-1">{{ $message }}</p> @enderror
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block fx-kicker mb-1">Extra Info / Clarifications (optional)</label>
+                        <input type="text" wire:model="categoryDescription" placeholder="Always shown to players — e.g. 'Excludes territories'" class="fx-input">
                     </div>
 
                     @if($categoryTopicId === '__new__')

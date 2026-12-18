@@ -70,6 +70,16 @@ new class extends Component {
                 <span class="fx-kicker">Round {{ $game->current_round }}</span>
             </div>
             <h2 class="fx-display text-2xl text-white leading-tight">{{ $currentRound->category->title }}</h2>
+            @if($currentRound->category->attribution || $currentRound->category->description)
+                <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-1">
+                    @if($currentRound->category->attribution)
+                        <span class="fx-tabular text-xs font-semibold text-signal">{{ $currentRound->category->attribution }}</span>
+                    @endif
+                    @if($currentRound->category->description)
+                        <span class="text-xs text-slate-300">{{ $currentRound->category->description }}</span>
+                    @endif
+                </div>
+            @endif
         </div>
 
         <span class="fx-badge bg-surface-elev text-signal border border-white/10">

@@ -37,7 +37,10 @@ class GameStateDTO
         public bool $has_friction_answers = false,
         public int $max_answer_position = 0,
         public int $turn_time = 15,
-        public int $turn_duration = 0
+        public int $turn_duration = 0,
+        public ?string $category_source = null,
+        public ?string $category_as_of = null,
+        public ?string $category_attribution = null
     ) {}
 
     public static function fromModel(Game $game, ?Round $round, array $turnInfo): self
@@ -45,12 +48,18 @@ class GameStateDTO
         $revealedAnswersData = [];
         $collectedAnswers = [];
         $categoryTitle = null;
+        $categorySource = null;
+        $categoryAsOf = null;
+        $categoryAttribution = null;
         $categoryDescription = null;
         $hasFrictionAnswers = false;
         $maxAnswerPosition = 0;
 
         if ($round) {
             $categoryTitle = $round->category->title;
+            $categorySource = $round->category->source;
+            $categoryAsOf = $round->category->as_of;
+            $categoryAttribution = $round->category->attribution;
             $categoryDescription = $round->category->description;
 
             $answers = $round->category->answers->sortBy('position');
@@ -142,7 +151,10 @@ class GameStateDTO
             has_friction_answers: $hasFrictionAnswers,
             max_answer_position: $maxAnswerPosition,
             turn_time: (int) ($game->turn_time ?? 15),
-            turn_duration: (int) ($turnInfo['turnDuration'] ?? 0)
+            turn_duration: (int) ($turnInfo['turnDuration'] ?? 0),
+            category_source: $categorySource,
+            category_as_of: $categoryAsOf,
+            category_attribution: $categoryAttribution
         );
     }
 
@@ -173,6 +185,9 @@ class GameStateDTO
             'timerMode' => $this->timer_mode,
             'allAnswered' => $this->all_answered,
             'categoryTitle' => $this->category_title,
+            'categorySource' => $this->category_source,
+            'categoryAsOf' => $this->category_as_of,
+            'categoryAttribution' => $this->category_attribution,
             'categoryDescription' => $this->category_description,
             'hasFrictionAnswers' => $this->has_friction_answers,
             'maxAnswerPosition' => $this->max_answer_position,

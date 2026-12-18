@@ -79,17 +79,24 @@
             <!-- Intro Slide -->
             <div id="slide-intro" class="hidden w-full max-w-[92rem] mx-auto text-center animate-scale-in">
                 <p id="round-number" class="fx-tabular text-[1.6rem] font-extrabold text-signal uppercase tracking-[0.3em] mb-[1.2rem]">Round 1</p>
-                <h1 id="category-title" class="fx-display text-[6.5rem] text-white leading-[1.02] mb-[1.6rem]">Category Title</h1>
-                <p id="category-description" class="text-[1.8rem] text-slate-400 max-w-[68rem] mx-auto leading-relaxed"></p>
+                <h1 id="category-title" class="fx-display text-[6.5rem] text-white leading-[1.02] mb-[1.4rem]">Category Title</h1>
+                <div id="category-attribution-wrap" class="hidden mb-[1rem]">
+                    <span id="category-attribution" class="inline-flex items-center px-[1.2rem] py-[0.4rem] rounded-[0.45rem] bg-surface border border-white/15 fx-tabular text-[1.15rem] font-bold uppercase tracking-[0.12em] text-signal"></span>
+                </div>
+                <p id="category-description" class="hidden text-[1.75rem] text-slate-300 max-w-[68rem] mx-auto leading-relaxed"></p>
             </div>
 
             <!-- Collecting Slide -->
-            <div id="slide-collecting" class="hidden w-full max-w-[108rem] mx-auto h-full flex flex-col justify-center gap-[1.6rem] animate-fade-in">
-                <div class="text-center space-y-[0.5rem]">
+            <div id="slide-collecting" class="hidden w-full max-w-[108rem] mx-auto h-full flex flex-col justify-center gap-[1.4rem] animate-fade-in">
+                <div class="text-center space-y-[0.45rem]">
                     <p class="fx-tabular text-[1.05rem] font-bold text-slate-400 uppercase tracking-[0.22em]">
                         Round <span id="collecting-round">1</span> · Collecting Answers
                     </p>
                     <h1 id="collecting-category" class="fx-display text-[3.8rem] text-white leading-tight">Category Title</h1>
+                    <div id="collecting-meta" class="hidden flex flex-wrap items-center justify-center gap-x-[1rem] gap-y-[0.35rem] pt-[0.2rem]">
+                        <span id="collecting-attribution" class="hidden inline-flex items-center px-[0.8rem] py-[0.2rem] rounded-[0.35rem] bg-surface border border-white/15 fx-tabular text-[0.9rem] font-bold uppercase tracking-[0.1em] text-signal"></span>
+                        <span id="collecting-description" class="hidden text-[1.15rem] text-slate-300 font-medium"></span>
+                    </div>
                 </div>
 
                 <!-- Turn & Timer Bar -->
@@ -139,11 +146,15 @@
 
             <!-- Reveal Slide (Top 10 + Friction Zone — zero green/player color clash, matte tiles) -->
             <div id="slide-reveal" class="hidden w-full max-w-[112rem] mx-auto h-full flex flex-col justify-center gap-[1.3rem] animate-fade-in">
-                <div class="text-center">
-                    <p class="fx-tabular text-[0.95rem] font-bold text-slate-400 uppercase tracking-[0.2em] mb-[0.25rem]">
+                <div class="text-center space-y-[0.3rem]">
+                    <p class="fx-tabular text-[0.95rem] font-bold text-slate-400 uppercase tracking-[0.2em]">
                         Round <span id="reveal-round">1</span> · Board Reveal
                     </p>
-                    <h2 id="reveal-category" class="fx-display text-[3.4rem] text-white leading-[1.04]">Category Title</h2>
+                    <h2 id="reveal-category" class="fx-display text-[3.2rem] text-white leading-[1.04]">Category Title</h2>
+                    <div id="reveal-meta" class="hidden flex flex-wrap items-center justify-center gap-x-[0.9rem] gap-y-[0.25rem]">
+                        <span id="reveal-attribution" class="hidden inline-flex items-center px-[0.7rem] py-[0.15rem] rounded-[0.35rem] bg-surface border border-white/15 fx-tabular text-[0.82rem] font-bold uppercase tracking-[0.1em] text-signal"></span>
+                        <span id="reveal-description" class="hidden text-[1.02rem] text-slate-300 font-medium"></span>
+                    </div>
                 </div>
 
                 <!-- Top 10 Grid -->
@@ -275,6 +286,9 @@
         foreach ($game->rounds as $round) {
             $categories[$round->round_number] = [
                 'title' => $round->category->title,
+                'source' => $round->category->source,
+                'asOf' => $round->category->as_of,
+                'attribution' => $round->category->attribution,
                 'description' => $round->category->description,
                 'answers' => $round->category->answers->sortBy('position')->map(fn($a) => [
                     'position' => $a->position,
@@ -337,6 +351,9 @@
             'timerMode' => null,
             'allAnswered' => false,
             'categoryTitle' => $currentRound?->category->title,
+            'categorySource' => $currentRound?->category->source,
+            'categoryAsOf' => $currentRound?->category->as_of,
+            'categoryAttribution' => $currentRound?->category->attribution,
             'categoryDescription' => $currentRound?->category->description,
             'hasFrictionAnswers' => $currentRound ? $currentRound->category->answers->contains(fn($a) => $a->position > $game->top_answers_count) : false,
             'maxAnswerPosition' => $currentRound ? (int) ($currentRound->category->answers->max('position') ?? 0) : 0,
@@ -826,9 +843,31 @@
             var effectiveTotalRounds = state.totalRounds || totalRounds;
             var category = categories[roundNum] || categories[String(roundNum)] || null;
             var catTitle = state.categoryTitle || (category ? category.title : '');
+            var catAttribution = (state.categoryAttribution !== undefined && state.categoryAttribution !== null)
+                ? state.categoryAttribution
+                : (category ? (category.attribution || '') : '');
             var catDescription = (state.categoryDescription !== undefined && state.categoryDescription !== null)
                 ? state.categoryDescription
                 : (category ? (category.description || '') : '');
+
+            function updateMeta(wrapId, attrId, descId) {
+                var wrap = document.getElementById(wrapId);
+                var attrEl = document.getElementById(attrId);
+                var descEl = document.getElementById(descId);
+                var hasAttr = Boolean(catAttribution && catAttribution.trim().length > 0);
+                var hasDesc = Boolean(catDescription && catDescription.trim().length > 0);
+                if (attrEl) {
+                    attrEl.textContent = hasAttr ? catAttribution : '';
+                    attrEl.classList.toggle('hidden', !hasAttr);
+                }
+                if (descEl) {
+                    descEl.textContent = hasDesc ? catDescription : '';
+                    descEl.classList.toggle('hidden', !hasDesc);
+                }
+                if (wrap) {
+                    wrap.classList.toggle('hidden', !hasAttr && !hasDesc);
+                }
+            }
 
             if (!catTitle && !category && !state.roundStatus) {
                 showSlide('lobby');
@@ -841,7 +880,17 @@
                     if (phaseLabel) phaseLabel.textContent = 'Round ' + state.currentRound + ' of ' + effectiveTotalRounds + ' · Intro';
                     document.getElementById('round-number').textContent = 'Round ' + state.currentRound + ' of ' + effectiveTotalRounds;
                     document.getElementById('category-title').textContent = catTitle;
-                    document.getElementById('category-description').textContent = catDescription;
+                    var introAttrWrap = document.getElementById('category-attribution-wrap');
+                    var introAttrEl = document.getElementById('category-attribution');
+                    var introDescEl = document.getElementById('category-description');
+                    if (introAttrWrap && introAttrEl) {
+                        introAttrEl.textContent = catAttribution || '';
+                        introAttrWrap.classList.toggle('hidden', !catAttribution);
+                    }
+                    if (introDescEl) {
+                        introDescEl.textContent = catDescription || '';
+                        introDescEl.classList.toggle('hidden', !catDescription);
+                    }
                     showSlide('intro');
                     scoreboardOverlay.classList.add('hidden');
                     break;
@@ -850,6 +899,7 @@
                     if (phaseLabel) phaseLabel.textContent = 'Round ' + state.currentRound + ' of ' + effectiveTotalRounds + ' · Collecting';
                     document.getElementById('collecting-round').textContent = state.currentRound;
                     document.getElementById('collecting-category').textContent = catTitle;
+                    updateMeta('collecting-meta', 'collecting-attribution', 'collecting-description');
 
                     var turnOrderEl = document.getElementById('turn-order');
                     if (state.turnOrder && state.turnOrder.length > 0) {
@@ -870,6 +920,7 @@
                     if (phaseLabel) phaseLabel.textContent = 'Round ' + state.currentRound + ' of ' + effectiveTotalRounds + ' · Reveal';
                     document.getElementById('reveal-round').textContent = state.currentRound;
                     document.getElementById('reveal-category').textContent = catTitle;
+                    updateMeta('reveal-meta', 'reveal-attribution', 'reveal-description');
                     renderRevealGrid(category, state.revealedAnswers || [], state.currentSlide, state);
                     showSlide('reveal');
                     scoreboardOverlay.classList.add('hidden');

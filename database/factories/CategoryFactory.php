@@ -23,6 +23,8 @@ class CategoryFactory extends Factory
         return [
             'user_id' => \App\Models\User::factory(),
             'title' => $this->faker->sentence(4),
+            'source' => 'Reference Database',
+            'as_of' => '2024',
             'description' => $this->faker->sentence,
             'topic_id' => Topic::factory(),
             'played_at' => null,

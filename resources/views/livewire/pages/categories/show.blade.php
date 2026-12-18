@@ -33,12 +33,15 @@ new #[Layout('components.layouts.app')] class extends Component {
                 @if($category->topic)
                     <span class="fx-badge bg-surface-elev text-slate-300 border border-white/10">{{ $category->topic->name }}</span>
                 @endif
+                @if($category->attribution)
+                    <span class="fx-badge bg-signal/10 text-signal border border-signal/35">{{ $category->attribution }}</span>
+                @endif
                 <span class="fx-badge border {{ $category->played_at ? 'bg-surface-elev text-slate-400 border-white/10' : 'bg-safe/10 text-safe border-safe/35' }}">
                     {{ $category->played_at ? 'Played' : 'New' }}
                 </span>
             </div>
             @if($category->description)
-                <p class="text-sm text-slate-400 mt-2.5">{{ $category->description }}</p>
+                <p class="text-sm text-slate-300 mt-2.5">{{ $category->description }}</p>
             @endif
         </div>
         <a href="{{ route('categories.edit', $category) }}" class="fx-btn fx-btn-primary self-start sm:self-auto">

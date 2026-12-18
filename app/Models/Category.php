@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $id
  * @property string $topic_id
  * @property string $title
+ * @property string|null $source
+ * @property string|null $as_of
  * @property string|null $description
  * @property-read \App\Models\Topic $topic
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Answer> $answers
@@ -25,6 +27,8 @@ class Category extends Model
         'user_id',
         'topic_id',
         'title',
+        'source',
+        'as_of',
         'description',
         'played_at',
         'is_starter',
@@ -57,5 +61,29 @@ class Category extends Model
     public function answers(): HasMany
     {
         return $this->hasMany(Answer::class)->orderBy('position');
+    }
+
+    /**
+     * Formatted attribution line combining source and as-of date (e.g. "Netflix · As of Dec 2024").
+     */
+    public function getAttributionAttribute(): ?string
+    {
+        $source = trim((string) ($this->source ?? ''));
+        $asOf = trim((string) ($this->as_of ?? ''));
+
+        if ($source !== '' && $asOf !== '') {
+            $asOfLabel = stripos($asOf, 'as of') === 0 ? $asOf : 'As of ' . $asOf;
+            return $source . ' · ' . $asOfLabel;
+        }
+
+        if ($source !== '') {
+            return $source;
+        }
+
+        if ($asOf !== '') {
+            return stripos($asOf, 'as of') === 0 ? $asOf : 'As of ' . $asOf;
+        }
+
+        return null;
     }
 }

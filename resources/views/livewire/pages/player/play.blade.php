@@ -652,13 +652,16 @@ new #[Layout('components.layouts.player')] class extends Component {
                 </div>
 
             @elseif($roundStatus === 'intro')
-                <div class="flex-1 flex flex-col items-center justify-center text-center gap-4 pt-4 pb-16">
+                <div class="flex-1 flex flex-col items-center justify-center text-center gap-3.5 pt-4 pb-16">
                     <span class="fx-badge bg-surface-elev text-signal border border-white/10">
                         Round {{ $currentRoundNumber }} / {{ $game->total_rounds }}
                     </span>
                     <h1 class="fx-display text-4xl text-white leading-tight">{{ $currentRound->category->title }}</h1>
+                    @if($currentRound->category->attribution)
+                        <span class="fx-badge bg-surface border border-white/15 text-signal">{{ $currentRound->category->attribution }}</span>
+                    @endif
                     @if($currentRound->category->description)
-                        <p class="text-sm text-slate-400 max-w-sm">{{ $currentRound->category->description }}</p>
+                        <p class="text-sm text-slate-300 max-w-md leading-relaxed">{{ $currentRound->category->description }}</p>
                     @endif
                     <p class="fx-kicker text-signal mt-4">Get ready to answer...</p>
                 </div>
@@ -666,11 +669,18 @@ new #[Layout('components.layouts.player')] class extends Component {
             @elseif($roundStatus === 'collecting')
                 <div class="space-y-4">
                     <!-- Category Header Card -->
-                    <div class="fx-card p-4 sm:p-5 text-center space-y-1">
+                    <div class="fx-card p-4 sm:p-5 text-center space-y-1.5">
                         <span class="fx-kicker">Round {{ $currentRoundNumber }} of {{ $game->total_rounds }}</span>
                         <h1 class="fx-display text-3xl sm:text-4xl text-white leading-tight">{{ $currentRound->category->title }}</h1>
-                        @if($currentRound->category->description)
-                            <p class="text-xs sm:text-sm text-slate-400">{{ $currentRound->category->description }}</p>
+                        @if($currentRound->category->attribution || $currentRound->category->description)
+                            <div class="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 pt-0.5">
+                                @if($currentRound->category->attribution)
+                                    <span class="fx-badge bg-surface-elev border border-white/15 text-signal">{{ $currentRound->category->attribution }}</span>
+                                @endif
+                                @if($currentRound->category->description)
+                                    <span class="text-xs sm:text-sm text-slate-300">{{ $currentRound->category->description }}</span>
+                                @endif
+                            </div>
                         @endif
                     </div>
 
@@ -850,9 +860,17 @@ new #[Layout('components.layouts.player')] class extends Component {
 
             @elseif(in_array($roundStatus, ['revealing', 'friction']))
                 <div class="flex-1 flex flex-col items-center justify-center text-center gap-5 pt-4 pb-16">
-                    <div>
+                    <div class="space-y-1.5">
                         <span class="fx-kicker">Round {{ $currentRoundNumber }} · Reveal</span>
-                        <h1 class="fx-display text-3xl text-white leading-tight mt-1">{{ $currentRound->category->title }}</h1>
+                        <h1 class="fx-display text-3xl text-white leading-tight">{{ $currentRound->category->title }}</h1>
+                        @if($currentRound->category->attribution)
+                            <div>
+                                <span class="fx-badge bg-surface border border-white/15 text-signal">{{ $currentRound->category->attribution }}</span>
+                            </div>
+                        @endif
+                        @if($currentRound->category->description)
+                            <p class="text-xs sm:text-sm text-slate-300 max-w-md mx-auto">{{ $currentRound->category->description }}</p>
+                        @endif
                     </div>
 
                     <div class="fx-card p-6 w-full space-y-2">

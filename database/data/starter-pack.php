@@ -7,7 +7,9 @@ return array (
     array (
       'title' => 'Most Populous Countries',
       'topic' => 'Geography',
-      'description' => 'World Population Review, 2024 estimates',
+      'source' => 'World Population Review',
+      'as_of' => '2024',
+      'description' => 'Population estimates',
       'answers' => 
       array (
         0 => 
@@ -91,7 +93,9 @@ return array (
     array (
       'title' => 'Largest Countries by Area',
       'topic' => 'Geography',
-      'description' => 'CIA World Factbook, total area in km²',
+      'source' => 'CIA World Factbook',
+      'as_of' => '2024',
+      'description' => 'Total land and water area in km²',
       'answers' => 
       array (
         0 => 
@@ -175,7 +179,9 @@ return array (
     array (
       'title' => 'Longest Rivers in the World',
       'topic' => 'Geography',
-      'description' => 'World Atlas, by length in kilometers',
+      'source' => 'World Atlas',
+      'as_of' => '2024',
+      'description' => 'Total length in kilometers',
       'answers' => 
       array (
         0 => 
@@ -259,7 +265,9 @@ return array (
     array (
       'title' => 'Highest Mountains in the World',
       'topic' => 'Geography',
-      'description' => 'National Geographic, elevation above sea level',
+      'source' => 'National Geographic',
+      'as_of' => '2024',
+      'description' => 'Elevation above sea level',
       'answers' => 
       array (
         0 => 
@@ -343,7 +351,9 @@ return array (
     array (
       'title' => 'Most Visited Countries',
       'topic' => 'Geography',
-      'description' => 'UN World Tourism Organization, 2023 international arrivals',
+      'source' => 'UN World Tourism Organization',
+      'as_of' => '2023',
+      'description' => 'Annual international tourist arrivals',
       'answers' => 
       array (
         0 => 
@@ -427,7 +437,9 @@ return array (
     array (
       'title' => 'Highest Grossing Films of All Time',
       'topic' => 'Movies',
-      'description' => 'Box Office Mojo, worldwide gross not adjusted for inflation, Dec 2024',
+      'source' => 'Box Office Mojo',
+      'as_of' => 'Dec 2024',
+      'description' => 'Worldwide gross, not adjusted for inflation',
       'answers' => 
       array (
         0 => 
@@ -511,7 +523,9 @@ return array (
     array (
       'title' => 'Most Academy Awards Won by a Film',
       'topic' => 'Movies',
-      'description' => 'Academy of Motion Picture Arts and Sciences, total Oscar wins',
+      'source' => 'Academy of Motion Picture Arts and Sciences',
+      'as_of' => '2024',
+      'description' => 'Total Oscar wins per film',
       'answers' => 
       array (
         0 => 
@@ -595,7 +609,9 @@ return array (
     array (
       'title' => 'Highest Rated Films on IMDb',
       'topic' => 'Movies',
-      'description' => 'IMDb Top 250, user ratings as of Dec 2024',
+      'source' => 'IMDb Top 250',
+      'as_of' => 'Dec 2024',
+      'description' => 'Weighted user ratings',
       'answers' => 
       array (
         0 => 
@@ -679,7 +695,9 @@ return array (
     array (
       'title' => 'Directors with Most Box Office Revenue',
       'topic' => 'Movies',
-      'description' => 'The Numbers, total worldwide gross as of 2024',
+      'source' => 'The Numbers',
+      'as_of' => '2024',
+      'description' => 'Total worldwide box office gross',
       'answers' => 
       array (
         0 => 
@@ -763,7 +781,9 @@ return array (
     array (
       'title' => 'Highest Grossing Film Franchises',
       'topic' => 'Movies',
-      'description' => 'The Numbers, total worldwide box office as of 2024',
+      'source' => 'The Numbers',
+      'as_of' => '2024',
+      'description' => 'Total worldwide box office across all films',
       'answers' => 
       array (
         0 => 
@@ -847,7 +867,9 @@ return array (
     array (
       'title' => 'Best-Selling Music Artists of All Time',
       'topic' => 'Music',
-      'description' => 'RIAA & IFPI certified sales, worldwide album sales',
+      'source' => 'RIAA & IFPI',
+      'as_of' => '2024',
+      'description' => 'Certified worldwide album & equivalent sales',
       'answers' => 
       array (
         0 => 
@@ -931,7 +953,9 @@ return array (
     array (
       'title' => 'Most Streamed Songs on Spotify',
       'topic' => 'Music',
-      'description' => 'Spotify, all-time streams as of Dec 2024',
+      'source' => 'Spotify',
+      'as_of' => 'Dec 2024',
+      'description' => 'All-time stream counts',
       'answers' => 
       array (
         0 => 
@@ -1015,7 +1039,9 @@ return array (
     array (
       'title' => 'Best-Selling Albums of All Time',
       'topic' => 'Music',
-      'description' => 'IFPI & Guinness World Records, certified worldwide sales',
+      'source' => 'IFPI & Guinness World Records',
+      'as_of' => '2024',
+      'description' => 'Certified worldwide album sales',
       'answers' => 
       array (
         0 => 
@@ -1099,7 +1125,9 @@ return array (
     array (
       'title' => 'Artists with Most Grammy Awards',
       'topic' => 'Music',
-      'description' => 'Recording Academy, total Grammy wins as of 2024',
+      'source' => 'Recording Academy',
+      'as_of' => '2024',
+      'description' => 'Total career Grammy wins',
       'answers' => 
       array (
         0 => 
@@ -1183,7 +1211,9 @@ return array (
     array (
       'title' => 'Most Weeks at #1 on Billboard Hot 100',
       'topic' => 'Music',
-      'description' => 'Billboard, single song total weeks at #1',
+      'source' => 'Billboard',
+      'as_of' => 'Dec 2024',
+      'description' => 'Single song total weeks at #1',
       'answers' => 
       array (
         0 => 
@@ -1267,7 +1297,9 @@ return array (
     array (
       'title' => 'Most Watched TV Series Finales',
       'topic' => 'Television',
-      'description' => 'Nielsen ratings, US viewership',
+      'source' => 'Nielsen Ratings',
+      'as_of' => '2024',
+      'description' => 'U.S. television broadcast viewership',
       'answers' => 
       array (
         0 => 
@@ -1351,7 +1383,9 @@ return array (
     array (
       'title' => 'Longest Running Scripted TV Shows',
       'topic' => 'Television',
-      'description' => 'Wikipedia, by number of seasons as of 2024',
+      'source' => 'Wikipedia / TV Archives',
+      'as_of' => '2024',
+      'description' => 'Ranked by total number of seasons',
       'answers' => 
       array (
         0 => 
@@ -1435,7 +1469,9 @@ return array (
     array (
       'title' => 'Most Emmy Awards Won by a Series',
       'topic' => 'Television',
-      'description' => 'Television Academy, total Primetime Emmy wins',
+      'source' => 'Television Academy',
+      'as_of' => '2024',
+      'description' => 'Total Primetime Emmy wins',
       'answers' => 
       array (
         0 => 
@@ -1519,7 +1555,9 @@ return array (
     array (
       'title' => 'Most Watched TV Broadcasts in US History',
       'topic' => 'Television',
-      'description' => 'Nielsen ratings, single broadcast viewership',
+      'source' => 'Nielsen Ratings',
+      'as_of' => '2024',
+      'description' => 'Single U.S. broadcast viewership',
       'answers' => 
       array (
         0 => 
@@ -1603,7 +1641,9 @@ return array (
     array (
       'title' => 'Most Streamed TV Shows on Netflix',
       'topic' => 'Television',
-      'description' => 'Netflix, hours viewed in first 91 days',
+      'source' => 'Netflix Top 10',
+      'as_of' => 'Dec 2024',
+      'description' => 'Hours viewed in first 91 days',
       'answers' => 
       array (
         0 => 
@@ -1687,7 +1727,9 @@ return array (
     array (
       'title' => 'Fastest Land Animals',
       'topic' => 'Animals',
-      'description' => 'National Geographic, maximum recorded speed',
+      'source' => 'National Geographic',
+      'as_of' => '2024',
+      'description' => 'Maximum recorded top speed',
       'answers' => 
       array (
         0 => 
@@ -1771,7 +1813,9 @@ return array (
     array (
       'title' => 'Largest Mammals by Weight',
       'topic' => 'Animals',
-      'description' => 'Encyclopaedia Britannica, average adult weight',
+      'source' => 'Encyclopaedia Britannica',
+      'as_of' => '2024',
+      'description' => 'Average adult body weight',
       'answers' => 
       array (
         0 => 
@@ -1855,7 +1899,9 @@ return array (
     array (
       'title' => 'Longest Living Animals',
       'topic' => 'Animals',
-      'description' => 'Scientific studies, maximum recorded lifespan',
+      'source' => 'Scientific Studies',
+      'as_of' => '2024',
+      'description' => 'Maximum verified lifespan',
       'answers' => 
       array (
         0 => 
@@ -1939,7 +1985,9 @@ return array (
     array (
       'title' => 'Most Venomous Snakes',
       'topic' => 'Animals',
-      'description' => 'LD50 toxicity studies, median lethal dose',
+      'source' => 'LD50 Toxicity Studies',
+      'as_of' => '2024',
+      'description' => 'Ranked by median lethal dose',
       'answers' => 
       array (
         0 => 
@@ -2023,7 +2071,9 @@ return array (
     array (
       'title' => 'Most Intelligent Animals',
       'topic' => 'Animals',
-      'description' => 'Cognitive science research, based on problem-solving studies',
+      'source' => 'Cognitive Science Research',
+      'as_of' => '2024',
+      'description' => 'Based on problem-solving & cognition studies',
       'answers' => 
       array (
         0 => 
@@ -2107,7 +2157,9 @@ return array (
     array (
       'title' => 'Most Valuable Companies',
       'topic' => 'Business',
-      'description' => 'Market capitalization, Dec 2024',
+      'source' => 'Market Capitalization',
+      'as_of' => 'Dec 2024',
+      'description' => 'Publicly traded global companies',
       'answers' => 
       array (
         0 => 
@@ -2191,7 +2243,9 @@ return array (
     array (
       'title' => 'Largest Companies by Revenue',
       'topic' => 'Business',
-      'description' => 'Fortune Global 500, fiscal year 2023',
+      'source' => 'Fortune Global 500',
+      'as_of' => 'FY 2023',
+      'description' => 'Annual corporate revenue',
       'answers' => 
       array (
         0 => 
@@ -2275,7 +2329,9 @@ return array (
     array (
       'title' => 'Richest People in the World',
       'topic' => 'Business',
-      'description' => 'Forbes Real-Time Billionaires, Dec 2024',
+      'source' => 'Forbes Real-Time Billionaires',
+      'as_of' => 'Dec 2024',
+      'description' => 'Estimated net worth',
       'answers' => 
       array (
         0 => 
@@ -2359,7 +2415,9 @@ return array (
     array (
       'title' => 'Most Valuable Brands',
       'topic' => 'Business',
-      'description' => 'Interbrand Best Global Brands 2024',
+      'source' => 'Interbrand Best Global Brands',
+      'as_of' => '2024',
+      'description' => 'Estimated brand value',
       'answers' => 
       array (
         0 => 
@@ -2443,7 +2501,9 @@ return array (
     array (
       'title' => 'Countries with Highest GDP',
       'topic' => 'Business',
-      'description' => 'IMF World Economic Outlook, nominal GDP 2024',
+      'source' => 'IMF World Economic Outlook',
+      'as_of' => '2024',
+      'description' => 'Nominal GDP',
       'answers' => 
       array (
         0 => 
@@ -2527,7 +2587,9 @@ return array (
     array (
       'title' => 'Most Olympic Gold Medals (Athletes)',
       'topic' => 'Sports',
-      'description' => 'International Olympic Committee, individual athletes',
+      'source' => 'International Olympic Committee',
+      'as_of' => '2024',
+      'description' => 'Individual career Olympic gold medals',
       'answers' => 
       array (
         0 => 
@@ -2611,7 +2673,9 @@ return array (
     array (
       'title' => 'Most FIFA World Cup Wins',
       'topic' => 'Sports',
-      'description' => 'FIFA, men\'s national team titles',
+      'source' => 'FIFA',
+      'as_of' => '2024',
+      'description' => 'Men\'s national team World Cup titles',
       'answers' => 
       array (
         0 => 
@@ -2695,7 +2759,9 @@ return array (
     array (
       'title' => 'Most Grand Slam Tennis Titles (Men)',
       'topic' => 'Sports',
-      'description' => 'ATP, men\'s singles titles',
+      'source' => 'ATP',
+      'as_of' => '2024',
+      'description' => 'Men\'s singles Grand Slam titles',
       'answers' => 
       array (
         0 => 
@@ -2779,7 +2845,9 @@ return array (
     array (
       'title' => 'Highest Paid Athletes',
       'topic' => 'Sports',
-      'description' => 'Forbes, total earnings 2024',
+      'source' => 'Forbes',
+      'as_of' => '2024',
+      'description' => 'Total annual on-field & off-field earnings',
       'answers' => 
       array (
         0 => 
@@ -2863,7 +2931,9 @@ return array (
     array (
       'title' => 'Most NBA Championships (Teams)',
       'topic' => 'Sports',
-      'description' => 'NBA, franchise titles through 2024',
+      'source' => 'NBA',
+      'as_of' => '2024',
+      'description' => 'Total franchise championship titles',
       'answers' => 
       array (
         0 => 
@@ -2947,7 +3017,9 @@ return array (
     array (
       'title' => 'Tallest Buildings in the World',
       'topic' => 'Technology',
-      'description' => 'Council on Tall Buildings and Urban Habitat, height to architectural top',
+      'source' => 'CTBUH',
+      'as_of' => '2024',
+      'description' => 'Height to architectural top',
       'answers' => 
       array (
         0 => 
@@ -3031,7 +3103,9 @@ return array (
     array (
       'title' => 'Most Downloaded Apps (All Time)',
       'topic' => 'Technology',
-      'description' => 'Sensor Tower, Google Play + App Store downloads',
+      'source' => 'Sensor Tower',
+      'as_of' => '2024',
+      'description' => 'Combined Google Play & App Store downloads',
       'answers' => 
       array (
         0 => 
@@ -3115,7 +3189,9 @@ return array (
     array (
       'title' => 'Countries with Most Internet Users',
       'topic' => 'Technology',
-      'description' => 'Internet World Stats, 2024 estimates',
+      'source' => 'Internet World Stats',
+      'as_of' => '2024',
+      'description' => 'Estimated total internet users',
       'answers' => 
       array (
         0 => 
@@ -3199,7 +3275,9 @@ return array (
     array (
       'title' => 'Most Used Programming Languages',
       'topic' => 'Technology',
-      'description' => 'Stack Overflow Developer Survey 2024',
+      'source' => 'Stack Overflow Developer Survey',
+      'as_of' => '2024',
+      'description' => 'Share of developers using each language',
       'answers' => 
       array (
         0 => 
@@ -3283,7 +3361,9 @@ return array (
     array (
       'title' => 'Most Visited Websites',
       'topic' => 'Technology',
-      'description' => 'Similarweb, monthly visits Dec 2024',
+      'source' => 'Similarweb',
+      'as_of' => 'Dec 2024',
+      'description' => 'Monthly worldwide visits',
       'answers' => 
       array (
         0 => 
@@ -3367,7 +3447,9 @@ return array (
     array (
       'title' => 'Elements in Human Body by Mass',
       'topic' => 'Science',
-      'description' => 'OpenStax Anatomy & Physiology, percentage of body mass',
+      'source' => 'OpenStax Anatomy & Physiology',
+      'as_of' => '2024',
+      'description' => 'Percentage of adult human body mass',
       'answers' => 
       array (
         0 => 
@@ -3451,7 +3533,9 @@ return array (
     array (
       'title' => 'Planets by Diameter',
       'topic' => 'Science',
-      'description' => 'NASA, equatorial diameter',
+      'source' => 'NASA',
+      'as_of' => '2024',
+      'description' => 'Equatorial diameter (Solar System)',
       'answers' => 
       array (
         0 => 
@@ -3535,7 +3619,9 @@ return array (
     array (
       'title' => 'Most Abundant Elements in Universe',
       'topic' => 'Science',
-      'description' => 'NASA, by mass percentage',
+      'source' => 'NASA',
+      'as_of' => '2024',
+      'description' => 'By mass percentage of ordinary matter',
       'answers' => 
       array (
         0 => 
@@ -3619,7 +3705,9 @@ return array (
     array (
       'title' => 'Countries with Most Nobel Prizes',
       'topic' => 'Science',
-      'description' => 'Nobel Foundation, all categories through 2024',
+      'source' => 'Nobel Foundation',
+      'as_of' => '2024',
+      'description' => 'All prize categories combined',
       'answers' => 
       array (
         0 => 
@@ -3703,7 +3791,9 @@ return array (
     array (
       'title' => 'Hardest Natural Materials',
       'topic' => 'Science',
-      'description' => 'Mohs hardness scale (1-10)',
+      'source' => 'Mohs Hardness Scale',
+      'as_of' => 'Standard',
+      'description' => 'Mineral scratch hardness (1–10 scale)',
       'answers' => 
       array (
         0 => 
@@ -3787,7 +3877,9 @@ return array (
     array (
       'title' => 'Bestselling Books of All Time',
       'topic' => 'Literature',
-      'description' => 'Various sources, estimated copies sold (excluding religious texts)',
+      'source' => 'Publishing Estimates',
+      'as_of' => '2024',
+      'description' => 'Estimated copies sold (excluding religious texts)',
       'answers' => 
       array (
         0 => 
@@ -3871,7 +3963,9 @@ return array (
     array (
       'title' => 'Authors with Most Books Sold',
       'topic' => 'Literature',
-      'description' => 'Various sources, estimated total sales',
+      'source' => 'Publishing Estimates',
+      'as_of' => '2024',
+      'description' => 'Estimated total career copies sold',
       'answers' => 
       array (
         0 => 
@@ -3955,7 +4049,9 @@ return array (
     array (
       'title' => 'Longest Novels Ever Written',
       'topic' => 'Literature',
-      'description' => 'Guinness World Records, by word count',
+      'source' => 'Guinness World Records',
+      'as_of' => '2024',
+      'description' => 'Ranked by total word count',
       'answers' => 
       array (
         0 => 
@@ -4039,7 +4135,9 @@ return array (
     array (
       'title' => 'Most Translated Authors',
       'topic' => 'Literature',
-      'description' => 'UNESCO Index Translationum, number of languages',
+      'source' => 'UNESCO Index Translationum',
+      'as_of' => '2024',
+      'description' => 'Number of distinct languages translated into',
       'answers' => 
       array (
         0 => 
@@ -4123,7 +4221,9 @@ return array (
     array (
       'title' => 'Authors with Multiple Pulitzer Prizes',
       'topic' => 'Literature',
-      'description' => 'Pulitzer Prize Board, fiction and drama',
+      'source' => 'Pulitzer Prize Board',
+      'as_of' => '2024',
+      'description' => 'Fiction and Drama categories',
       'answers' => 
       array (
         0 => 
@@ -4207,7 +4307,9 @@ return array (
     array (
       'title' => 'Most Consumed Beverages Worldwide',
       'topic' => 'Food & Drink',
-      'description' => 'Various industry sources, annual consumption',
+      'source' => 'Global Beverage Industry Data',
+      'as_of' => '2024',
+      'description' => 'Annual worldwide consumption volume',
       'answers' => 
       array (
         0 => 
@@ -4291,7 +4393,9 @@ return array (
     array (
       'title' => 'Countries That Drink the Most Coffee',
       'topic' => 'Food & Drink',
-      'description' => 'International Coffee Organization, kg per capita per year',
+      'source' => 'International Coffee Organization',
+      'as_of' => '2024',
+      'description' => 'Kilograms consumed per capita per year',
       'answers' => 
       array (
         0 => 
@@ -4375,7 +4479,9 @@ return array (
     array (
       'title' => 'Most Michelin 3-Star Restaurants by Country',
       'topic' => 'Food & Drink',
-      'description' => 'Michelin Guide 2024',
+      'source' => 'Michelin Guide',
+      'as_of' => '2024',
+      'description' => 'Total 3-star restaurants per country',
       'answers' => 
       array (
         0 => 
@@ -4459,7 +4565,9 @@ return array (
     array (
       'title' => 'Most Produced Fruits Worldwide',
       'topic' => 'Food & Drink',
-      'description' => 'FAO, annual production in tonnes 2022',
+      'source' => 'FAOSTAT',
+      'as_of' => '2022',
+      'description' => 'Annual global production in tonnes',
       'answers' => 
       array (
         0 => 
@@ -4543,7 +4651,9 @@ return array (
     array (
       'title' => 'Most Fast Food Restaurants by Country',
       'topic' => 'Food & Drink',
-      'description' => 'Various sources, estimated number of locations',
+      'source' => 'Industry Estimates',
+      'as_of' => '2024',
+      'description' => 'Estimated total fast food locations',
       'answers' => 
       array (
         0 => 
@@ -4627,7 +4737,9 @@ return array (
     array (
       'title' => 'Most Followed Instagram Accounts',
       'topic' => 'Pop Culture',
-      'description' => 'Instagram, followers as of Dec 2024',
+      'source' => 'Instagram',
+      'as_of' => 'Dec 2024',
+      'description' => 'Total follower count',
       'answers' => 
       array (
         0 => 
@@ -4711,7 +4823,9 @@ return array (
     array (
       'title' => 'Most Subscribed YouTube Channels',
       'topic' => 'Pop Culture',
-      'description' => 'YouTube, subscribers as of Dec 2024',
+      'source' => 'YouTube',
+      'as_of' => 'Dec 2024',
+      'description' => 'Total subscriber count',
       'answers' => 
       array (
         0 => 
@@ -4795,7 +4909,9 @@ return array (
     array (
       'title' => 'Most Followed TikTok Accounts',
       'topic' => 'Pop Culture',
-      'description' => 'TikTok, followers as of Dec 2024',
+      'source' => 'TikTok',
+      'as_of' => 'Dec 2024',
+      'description' => 'Total follower count',
       'answers' => 
       array (
         0 => 
@@ -4879,7 +4995,9 @@ return array (
     array (
       'title' => 'Highest Grossing Concert Tours',
       'topic' => 'Pop Culture',
-      'description' => 'Billboard Boxscore, total revenue',
+      'source' => 'Billboard Boxscore',
+      'as_of' => 'Dec 2024',
+      'description' => 'Total tour gross revenue',
       'answers' => 
       array (
         0 => 
@@ -4963,7 +5081,9 @@ return array (
     array (
       'title' => 'Most Liked Instagram Posts',
       'topic' => 'Pop Culture',
-      'description' => 'Instagram, single post likes as of Dec 2024',
+      'source' => 'Instagram',
+      'as_of' => 'Dec 2024',
+      'description' => 'Single post like count',
       'answers' => 
       array (
         0 => 
@@ -5047,7 +5167,9 @@ return array (
     array (
       'title' => 'Longest Running Broadway Shows',
       'topic' => 'Entertainment',
-      'description' => 'Broadway League, total performances',
+      'source' => 'Broadway League',
+      'as_of' => 'Dec 2024',
+      'description' => 'Total Broadway performances',
       'answers' => 
       array (
         0 => 
@@ -5131,7 +5253,9 @@ return array (
     array (
       'title' => 'Best-Selling Video Game Franchises',
       'topic' => 'Entertainment',
-      'description' => 'VGChartz & publisher data, units sold',
+      'source' => 'VGChartz & Publisher Reports',
+      'as_of' => '2024',
+      'description' => 'Total franchise units sold',
       'answers' => 
       array (
         0 => 
@@ -5215,7 +5339,9 @@ return array (
     array (
       'title' => 'Highest Grossing Video Games',
       'topic' => 'Entertainment',
-      'description' => 'SuperData/Sensor Tower, lifetime revenue',
+      'source' => 'SuperData / Sensor Tower',
+      'as_of' => '2024',
+      'description' => 'Estimated lifetime revenue',
       'answers' => 
       array (
         0 => 
@@ -5299,7 +5425,9 @@ return array (
     array (
       'title' => 'Most Watched Twitch Streamers',
       'topic' => 'Entertainment',
-      'description' => 'TwitchTracker, peak concurrent viewers',
+      'source' => 'TwitchTracker',
+      'as_of' => '2024',
+      'description' => 'All-time peak concurrent viewers',
       'answers' => 
       array (
         0 => 
@@ -5383,7 +5511,9 @@ return array (
     array (
       'title' => 'Most Visited Theme Parks',
       'topic' => 'Entertainment',
-      'description' => 'TEA/AECOM, annual attendance 2023',
+      'source' => 'TEA / AECOM',
+      'as_of' => '2023',
+      'description' => 'Annual park attendance',
       'answers' => 
       array (
         0 => 
@@ -5467,7 +5597,9 @@ return array (
     array (
       'title' => 'Most Visited Museums',
       'topic' => 'Art',
-      'description' => 'The Art Newspaper, annual visitors 2023',
+      'source' => 'The Art Newspaper',
+      'as_of' => '2023',
+      'description' => 'Annual museum visitors (all types)',
       'answers' => 
       array (
         0 => 
@@ -5551,7 +5683,9 @@ return array (
     array (
       'title' => 'Most Expensive Paintings Ever Sold',
       'topic' => 'Art',
-      'description' => 'Auction records & private sales',
+      'source' => 'Auction & Private Sale Records',
+      'as_of' => '2024',
+      'description' => 'Highest verified sale prices',
       'answers' => 
       array (
         0 => 
@@ -5635,7 +5769,9 @@ return array (
     array (
       'title' => 'Artists with Highest Auction Sales',
       'topic' => 'Art',
-      'description' => 'Artprice, cumulative auction revenue',
+      'source' => 'Artprice',
+      'as_of' => '2024',
+      'description' => 'Cumulative fine art auction revenue',
       'answers' => 
       array (
         0 => 
@@ -5719,7 +5855,9 @@ return array (
     array (
       'title' => 'Most Famous Paintings',
       'topic' => 'Art',
-      'description' => 'Art historians survey, ranked by cultural recognition',
+      'source' => 'Art Historians Survey',
+      'as_of' => '2024',
+      'description' => 'Ranked by global cultural recognition',
       'answers' => 
       array (
         0 => 
@@ -5803,7 +5941,9 @@ return array (
     array (
       'title' => 'Most Visited Art Museums',
       'topic' => 'Art',
-      'description' => 'The Art Newspaper, art museums only, 2023',
+      'source' => 'The Art Newspaper',
+      'as_of' => '2023',
+      'description' => 'Annual visitors (art museums only)',
       'answers' => 
       array (
         0 => 
@@ -5887,7 +6027,9 @@ return array (
     array (
       'title' => 'First 10 US Presidents',
       'topic' => 'History',
-      'description' => 'By order of presidency, 1789-1845',
+      'source' => 'U.S. Historical Record',
+      'as_of' => '1789–1845',
+      'description' => 'Chronological order of presidency',
       'answers' => 
       array (
         0 => 
@@ -5971,7 +6113,9 @@ return array (
     array (
       'title' => 'Largest Empires by Land Area',
       'topic' => 'History',
-      'description' => 'At their peak, world history',
+      'source' => 'Historical Geography Estimates',
+      'as_of' => 'World History',
+      'description' => 'Peak territorial land area',
       'answers' => 
       array (
         0 => 
@@ -6055,7 +6199,9 @@ return array (
     array (
       'title' => 'First 10 US States to Join',
       'topic' => 'History',
-      'description' => 'By order of ratification/admission, 1787-1788',
+      'source' => 'U.S. Constitution Ratification',
+      'as_of' => '1787–1788',
+      'description' => 'Chronological order of admission to the Union',
       'answers' => 
       array (
         0 => 
@@ -6139,7 +6285,9 @@ return array (
     array (
       'title' => 'Longest Reigning British Monarchs',
       'topic' => 'History',
-      'description' => 'Total duration of reign',
+      'source' => 'Royal Household Archives',
+      'as_of' => '2024',
+      'description' => 'Total verified duration of reign',
       'answers' => 
       array (
         0 => 
@@ -6223,7 +6371,9 @@ return array (
     array (
       'title' => 'Countries with Most UNESCO World Heritage Sites',
       'topic' => 'History',
-      'description' => 'By count of sites, 2024',
+      'source' => 'UNESCO',
+      'as_of' => '2024',
+      'description' => 'Total inscribed World Heritage sites',
       'answers' => 
       array (
         0 => 

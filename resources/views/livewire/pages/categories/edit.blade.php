@@ -10,6 +10,8 @@ use Livewire\Attributes\Title;
 new #[Layout('components.layouts.app')] #[Title('Edit Category')] class extends Component {
     public Category $category;
     public string $title = '';
+    public string $source = '';
+    public string $asOf = '';
     public string $description = '';
     public ?string $topicId = null;
     public string $newTopicName = '';
@@ -23,6 +25,8 @@ new #[Layout('components.layouts.app')] #[Title('Edit Category')] class extends 
 
         $this->category = $category;
         $this->title = $category->title;
+        $this->source = $category->source ?? '';
+        $this->asOf = $category->as_of ?? '';
         $this->description = $category->description ?? '';
         $this->topicId = $category->topic_id;
 
@@ -101,6 +105,8 @@ new #[Layout('components.layouts.app')] #[Title('Edit Category')] class extends 
     {
         $this->validate([
             'title' => 'required|string|max:255',
+            'source' => 'required|string|max:255',
+            'asOf' => 'required|string|max:100',
             'description' => 'nullable|string',
             'answers.1' => 'required|string|max:255',
             'answers.2' => 'required|string|max:255',
@@ -114,6 +120,8 @@ new #[Layout('components.layouts.app')] #[Title('Edit Category')] class extends 
             'answers.10' => 'required|string|max:255',
             'answers.11' => 'required|string|max:255',
         ], [
+            'source.required' => 'Please enter a ranking source (e.g. Box Office Mojo, USDA).',
+            'asOf.required' => 'Please enter an "As Of" date or timeframe (e.g. Dec 2024, All-Time).',
             'answers.11.required' => 'At least 1 friction answer is required.',
             'answers.*.required' => 'Answers 1-10 are required for the Top 10.',
         ]);
@@ -128,8 +136,10 @@ new #[Layout('components.layouts.app')] #[Title('Edit Category')] class extends 
         }
 
         $this->category->update([
-            'title' => $this->title,
-            'description' => $this->description ?: null,
+            'title' => trim($this->title),
+            'source' => trim($this->source),
+            'as_of' => trim($this->asOf),
+            'description' => trim($this->description) ?: null,
             'topic_id' => $topicId ?: null,
         ]);
 
@@ -194,9 +204,22 @@ new #[Layout('components.layouts.app')] #[Title('Edit Category')] class extends 
                 </div>
             @endif
 
+            <div class="grid sm:grid-cols-12 gap-4">
+                <div class="sm:col-span-8">
+                    <label class="block fx-kicker mb-1.5">Source <span class="text-friction">*</span></label>
+                    <input type="text" wire:model="source" placeholder="e.g. Box Office Mojo, Netflix Top 10, USDA" class="fx-input">
+                    @error('source') <p class="text-friction text-xs mt-1">{{ $message }}</p> @enderror
+                </div>
+                <div class="sm:col-span-4">
+                    <label class="block fx-kicker mb-1.5">As Of <span class="text-friction">*</span></label>
+                    <input type="text" wire:model="asOf" placeholder="e.g. Dec 2024, 2026, All-Time" class="fx-input">
+                    @error('asOf') <p class="text-friction text-xs mt-1">{{ $message }}</p> @enderror
+                </div>
+            </div>
+
             <div>
-                <label class="block fx-kicker mb-1.5">Description / Source (optional)</label>
-                <textarea wire:model="description" rows="2" placeholder="Based on 2024 World Population Review data..." class="fx-input resize-none"></textarea>
+                <label class="block fx-kicker mb-1.5">Extra Info / Clarifications (optional)</label>
+                <textarea wire:model="description" rows="2" placeholder="Always shown to players — e.g. 'Excludes territories' or 'Men's singles titles only'" class="fx-input resize-none"></textarea>
             </div>
         </section>
 
