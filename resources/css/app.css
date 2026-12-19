@@ -75,13 +75,12 @@
 }
 
 @layer components {
-    /* Subtle matte carbon telemetry grid (legible on Retina/Safari & low brightness) */
+    /* Seamless matte topographic terrain contour map background */
     .fx-grid-bg {
         background-color: var(--color-canvas);
-        background-image:
-            linear-gradient(to bottom, rgba(148, 163, 184, 0.075) 1px, transparent 1px),
-            linear-gradient(to right, rgba(148, 163, 184, 0.075) 1px, transparent 1px);
-        background-size: 32px 32px;
+        background-image: url('/images/topo-bg.svg');
+        background-size: 560px 560px;
+        background-repeat: repeat;
     }
 
     /* Matte Tactical Broadcast primitives */
