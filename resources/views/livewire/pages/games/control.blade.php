@@ -238,15 +238,9 @@ new #[Layout('components.layouts.app')] #[Title('Game Master Control')] class ex
             <a href="{{ route('games.present', $game) }}" target="friction-presentation" class="fx-btn fx-btn-primary !py-1.5 !px-3">
                 Present
             </a>
-            @if(!$game->isJoinLocked())
-                <button wire:click="returnToSetup" class="fx-btn fx-btn-ghost !py-1.5 !px-3">
-                    Exit Setup
-                </button>
-            @else
-                <button type="button" wire:click="confirmRestartGame" class="fx-btn fx-btn-ghost hover:!border-friction/50 hover:!text-friction !py-1.5 !px-3">
-                    Restart Game
-                </button>
-            @endif
+            <button type="button" wire:click="confirmRestartGame" class="fx-btn fx-btn-ghost hover:!border-friction/50 hover:!text-friction !py-1.5 !px-3">
+                Restart Game
+            </button>
         </div>
     </header>
 

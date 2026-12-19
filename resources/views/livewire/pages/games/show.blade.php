@@ -753,25 +753,20 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                              }
                          }
                      }">
-                    <div class="fx-subcard p-3 space-y-2.5">
-                        <div class="flex items-center gap-3">
-                            <div class="bg-white p-1.5 rounded-md shrink-0">
-                                <img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data={{ urlencode($fullJoinUrl) }}"
-                                     alt="Join QR Code"
-                                     class="w-16 h-16 block">
-                            </div>
-                            <div class="min-w-0 flex-1 space-y-1">
+                    <div class="fx-subcard p-3 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <div>
                                 <p class="fx-kicker">Player Join Code</p>
-                                <p class="fx-tabular text-xl font-extrabold tracking-[0.14em] text-white leading-none">{{ $game->join_code }}</p>
-                                <button type="button"
-                                        data-join-url="{{ $fullJoinUrl }}"
-                                        @click="copyLink($el.dataset.joinUrl)"
-                                        class="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-signal hover:text-white transition cursor-pointer pt-1">
-                                    <span x-show="!copied && !copyError">Copy Direct Link &rarr;</span>
-                                    <span x-show="copied" x-cloak class="text-safe">Copied!</span>
-                                    <span x-show="copyError" x-cloak class="text-friction">Copy Failed</span>
-                                </button>
+                                <p class="fx-tabular text-xl font-extrabold tracking-[0.14em] text-white leading-none mt-1">{{ $game->join_code }}</p>
                             </div>
+                            <button type="button"
+                                    data-join-url="{{ $fullJoinUrl }}"
+                                    @click="copyLink($el.dataset.joinUrl)"
+                                    class="fx-btn fx-btn-ghost !py-1.5 !px-3 text-signal hover:text-white shrink-0">
+                                <span x-show="!copied && !copyError">Copy Link</span>
+                                <span x-show="copied" x-cloak class="text-safe">Copied!</span>
+                                <span x-show="copyError" x-cloak class="text-friction">Failed</span>
+                            </button>
                         </div>
                         <p class="fx-tabular text-xs text-slate-300 break-all select-all pt-2 border-t border-white/10 leading-snug">{{ $fullJoinUrl }}</p>
                     </div>

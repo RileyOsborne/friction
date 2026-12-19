@@ -245,7 +245,8 @@ class PlayerViewTest extends TestCase
         $this->actingAs($host);
         Volt::test('pages.games.control', ['game' => $this->game])
             ->assertSee('CODE ' . $this->game->join_code)
-            ->assertSee('Exit Setup')
+            ->assertSee('Restart Game')
+            ->assertDontSee('Exit Setup')
             ->assertSee('Present');
 
         // Once Round 1 starts (rules dismissed), joining & Exit Setup lock out

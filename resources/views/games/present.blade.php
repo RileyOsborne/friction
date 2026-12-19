@@ -1,4 +1,9 @@
 <x-layouts.presentation title="Presentation">
+    @php
+        $baseUrl = join_base_url();
+        $joinUrl = $baseUrl . '/join';
+        $fullJoinUrl = $game->join_code ? $baseUrl . '/join/' . $game->join_code : null;
+    @endphp
     <div id="presentation-container" class="w-screen h-screen flex flex-col px-[3.2rem] py-[1.8rem] gap-[1.4rem] overflow-hidden">
         <!-- Persistent Broadcast Header -->
         <header class="flex items-center justify-between shrink-0">
@@ -11,8 +16,8 @@
             </div>
 
             <div id="persistent-join-banner" class="bg-surface border border-white/15 rounded-[0.55rem] px-[1.2rem] py-[0.55rem] flex items-center gap-[1rem] {{ $game->isJoinLocked() ? 'hidden' : '' }}">
-                <span class="text-slate-400 font-bold uppercase tracking-[0.12em] text-[0.8rem]">
-                    Join at {{ preg_replace('#^https?://#', '', join_base_url()) }}
+                <span class="text-slate-300 fx-tabular font-semibold text-[0.95rem]">
+                    {{ $joinUrl }}
                 </span>
                 <span class="w-px h-[1rem] bg-white/15"></span>
                 <span class="text-white fx-tabular font-extrabold text-[1.35rem] tracking-[0.14em]" id="persistent-join-code">
@@ -24,13 +29,30 @@
         <!-- Main Viewport Stage (scales cleanly from 768p -> 1080p -> 2K -> 4K) -->
         <div class="flex-1 min-h-0 flex items-center justify-center">
             <!-- Rules Slide -->
-            <div id="slide-rules" class="hidden w-full max-w-[96rem] mx-auto animate-fade-in space-y-[1.6rem]">
-                <div class="text-center">
-                    <p class="fx-kicker !text-[0.85rem] mb-[0.35rem]">Match Briefing</p>
-                    <h1 class="fx-display text-[3.8rem] text-white leading-none flex items-center justify-center gap-[1rem]">
-                        <span>How to Play</span>
-                        <x-brand-logo size="text-[3.8rem]" />
-                    </h1>
+            <div id="slide-rules" class="hidden w-full max-w-[96rem] mx-auto animate-fade-in space-y-[1.4rem]">
+                <div class="flex items-center justify-between gap-[2rem]">
+                    <div class="text-left">
+                        <p class="fx-kicker !text-[0.85rem] mb-[0.35rem]">Match Briefing</p>
+                        <h1 class="fx-display text-[3.8rem] text-white leading-none flex items-center gap-[1rem]">
+                            <span>How to Play</span>
+                            <x-brand-logo size="text-[3.8rem]" />
+                        </h1>
+                    </div>
+
+                    @if($fullJoinUrl)
+                        <div class="fx-card px-[1.3rem] py-[0.9rem] flex items-center gap-[1.1rem] shrink-0">
+                            <div class="bg-white p-[0.45rem] rounded-[0.5rem] shrink-0">
+                                <img src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data={{ urlencode($fullJoinUrl) }}"
+                                     alt="Scan to Join QR Code"
+                                     class="w-[5.6rem] h-[5.6rem] block">
+                            </div>
+                            <div class="space-y-[0.2rem]">
+                                <p class="fx-kicker !text-[0.72rem] text-signal">Still Time to Join</p>
+                                <p class="fx-tabular text-[1.9rem] font-extrabold tracking-[0.14em] text-white leading-none">{{ $game->join_code }}</p>
+                                <p class="fx-tabular text-[0.85rem] text-slate-300 font-medium">{{ $joinUrl }}</p>
+                            </div>
+                        </div>
+                    @endif
                 </div>
 
                 <div class="fx-card p-[1.8rem]">
@@ -201,12 +223,6 @@
                 <div class="grid grid-cols-12 gap-[1.8rem] items-stretch">
                     <!-- Join Info Card -->
                     <div class="col-span-6 fx-card p-[2.2rem] flex flex-col items-center justify-between text-center gap-[1.2rem]">
-                        @php
-                            $baseUrl = join_base_url();
-                            $joinUrl = $baseUrl . '/join';
-                            $fullJoinUrl = $game->join_code ? $baseUrl . '/join/' . $game->join_code : null;
-                        @endphp
-
                         <div class="w-full space-y-[0.35rem]">
                             <p class="fx-kicker !text-[0.8rem]">1. Open Browser</p>
                             <p class="fx-tabular text-[1.65rem] text-signal font-bold break-all leading-tight" id="lobby-join-url">{{ $joinUrl }}</p>
