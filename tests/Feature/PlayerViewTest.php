@@ -273,6 +273,86 @@ class PlayerViewTest extends TestCase
         Volt::test('pages.games.control', ['game' => $this->game->fresh()])
             ->assertDontSee('CODE ' . $this->game->join_code)
             ->assertDontSee('Exit Setup')
+            ->assertSee('Restart Game')
             ->assertSee('Present');
+    }
+
+    public function test_gm_restart_game_resets_answers_and_scores_while_preserving_setup_and_players()
+    {
+        Event::fake();
+
+        $host = \App\Models\User::factory()->create();
+        $category = Category::factory()->create(['user_id' => $host->id]);
+        $answer = Answer::factory()->create(['category_id' => $category->id, 'position' => 5, 'points' => 5]);
+
+        $this->game->update([
+            'user_id' => $host->id,
+            'status' => 'playing',
+            'show_rules' => false,
+            'current_round' => 2,
+            'total_rounds' => 2,
+            'rounds_per_player' => 2,
+        ]);
+
+        $player = Player::factory()->create([
+            'game_id' => $this->game->id,
+            'name' => 'Alex',
+            'total_score' => 15,
+            'double_used' => true,
+        ]);
+
+        $round1 = Round::factory()->create([
+            'game_id' => $this->game->id,
+            'round_number' => 1,
+            'category_id' => $category->id,
+            'status' => RoundStatus::Complete->value,
+            'current_slide' => 10,
+        ]);
+
+        $round2 = Round::factory()->create([
+            'game_id' => $this->game->id,
+            'round_number' => 2,
+            'category_id' => $category->id,
+            'status' => RoundStatus::Collecting->value,
+            'current_slide' => 0,
+        ]);
+
+        \App\Models\PlayerAnswer::create([
+            'round_id' => $round1->id,
+            'player_id' => $player->id,
+            'answer_id' => $answer->id,
+            'input_text' => 'Test Answer',
+            'points_awarded' => 10,
+            'was_doubled' => true,
+        ]);
+
+        $this->actingAs($host);
+        Volt::test('pages.games.control', ['game' => $this->game])
+            ->call('confirmRestartGame')
+            ->assertSet('showRestartModal', true)
+            ->call('restartGame')
+            ->assertRedirect(route('games.show', $this->game));
+
+        $this->game->refresh();
+        $player->refresh();
+        $round1->refresh();
+        $round2->refresh();
+
+        // Game returned to ready/setup, Round 1, rules enabled, join unlocked
+        $this->assertSame('ready', $this->game->status);
+        $this->assertSame(1, $this->game->current_round);
+        $this->assertTrue($this->game->show_rules);
+        $this->assertFalse($this->game->isJoinLocked());
+
+        // Players & categories preserved, scores/doubles/answers wiped
+        $this->assertSame('Alex', $player->name);
+        $this->assertSame(0, $player->total_score);
+        $this->assertFalse($player->double_used);
+        $this->assertSame($category->id, $round1->category_id);
+        $this->assertSame($category->id, $round2->category_id);
+        $this->assertSame(RoundStatus::Pending->value, $round1->status);
+        $this->assertSame(0, $round1->current_slide);
+        $this->assertSame(RoundStatus::Pending->value, $round2->status);
+        $this->assertDatabaseCount('player_answers', 0);
     }
 }

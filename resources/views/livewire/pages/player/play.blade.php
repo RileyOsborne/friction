@@ -493,26 +493,16 @@ new #[Layout('components.layouts.player')] class extends Component {
                 </div>
             </div>
 
-        @elseif(($gameStatus === 'draft' || $gameStatus === 'ready') && $wasInActiveGame)
-            <div class="flex-1 flex flex-col items-center justify-center text-center py-8">
-                <div class="fx-card p-6 w-full space-y-4">
-                    <p class="fx-kicker !text-gold">Session Reset</p>
-                    <h2 class="fx-display text-3xl text-white">Game Ended</h2>
-                    <p class="text-sm text-slate-400">The Game Master has ended or reset this game.</p>
-                    <div class="space-y-2.5 pt-2">
-                        <a href="{{ route('player.join') }}" class="fx-btn fx-btn-primary w-full !py-3">Join Another Game</a>
-                        <button wire:click="$refresh" class="fx-btn fx-btn-ghost w-full !py-3">Try Reconnect</button>
-                    </div>
-                </div>
-            </div>
-
         @elseif($gameStatus === 'draft' || $gameStatus === 'ready')
             <!-- Lobby Waiting (1-col top-flow on phones, balanced 2-col centered console on tablet/PC) -->
             <div class="grid grid-cols-1 md:grid-cols-12 gap-4 md:gap-6 items-stretch">
                 <div class="md:col-span-7 flex flex-col gap-4 md:gap-5">
                     <div class="fx-card p-6 md:p-10 text-center flex-1 flex flex-col items-center justify-center space-y-3">
-                        <div class="flex items-center justify-center gap-2">
+                        <div class="flex flex-wrap items-center justify-center gap-2">
                             <span class="fx-badge bg-safe/10 text-safe border border-safe/35">● Connected</span>
+                            @if($wasInActiveGame)
+                                <span class="fx-badge bg-gold/10 text-gold border border-gold/35">Match Restarted</span>
+                            @endif
                             @if($game->join_code)
                                 <span class="fx-badge bg-surface-elev text-slate-300 border border-white/10">{{ $game->join_code }}</span>
                             @endif

@@ -88,6 +88,44 @@ class GameStateMachine
     }
 
     /**
+     * Restart an in-progress or completed game back to Setup.
+     * Preserves all configured settings, assigned categories, and joined players/sessions,
+     * while clearing all submitted answers and resetting scores & doubles.
+     */
+    public function restartGame(): void
+    {
+        \Illuminate\Support\Facades\DB::transaction(function () {
+            $roundIds = $this->game->rounds()->pluck('id');
+
+            if ($roundIds->isNotEmpty()) {
+                \App\Models\PlayerAnswer::whereIn('round_id', $roundIds)->delete();
+            }
+
+            $this->game->players()->update([
+                'total_score' => 0,
+                'double_used' => false,
+            ]);
+
+            $this->game->rounds()->update([
+                'status' => RoundStatus::Pending->value,
+                'current_slide' => 0,
+            ]);
+
+            $this->game->update([
+                'status' => GameStatus::Ready->value,
+                'current_round' => 1,
+                'show_rules' => true,
+                'timer_running' => false,
+                'timer_started_at' => null,
+            ]);
+        });
+
+        $this->game->refresh();
+        $this->game->load(['players', 'rounds']);
+        $this->broadcast();
+    }
+
+    /**
      * Dismiss rules and continue.
      */
     public function dismissRules(): void

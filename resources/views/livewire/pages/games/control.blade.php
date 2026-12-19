@@ -15,6 +15,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Master Control')] class ex
     protected ?GameStateMachine $stateMachine = null;
 
     public ?string $confirmingRemovePlayerId = null;
+    public bool $showRestartModal = false;
 
     protected function getStateMachine(): GameStateMachine
     {
@@ -138,6 +139,23 @@ new #[Layout('components.layouts.app')] #[Title('Game Master Control')] class ex
         $this->redirect(route('games.show', $this->game));
     }
 
+    public function confirmRestartGame(): void
+    {
+        $this->showRestartModal = true;
+    }
+
+    public function cancelRestartGame(): void
+    {
+        $this->showRestartModal = false;
+    }
+
+    public function restartGame(): void
+    {
+        $this->showRestartModal = false;
+        $this->getStateMachine()->restartGame();
+        $this->redirect(route('games.show', $this->game));
+    }
+
     public function broadcastState(): void
     {
         $state = $this->getStateMachine()->broadcast();
@@ -223,6 +241,10 @@ new #[Layout('components.layouts.app')] #[Title('Game Master Control')] class ex
             @if(!$game->isJoinLocked())
                 <button wire:click="returnToSetup" class="fx-btn fx-btn-ghost !py-1.5 !px-3">
                     Exit Setup
+                </button>
+            @else
+                <button type="button" wire:click="confirmRestartGame" class="fx-btn fx-btn-ghost hover:!border-friction/50 hover:!text-friction !py-1.5 !px-3">
+                    Restart Game
                 </button>
             @endif
         </div>
@@ -334,6 +356,31 @@ new #[Layout('components.layouts.app')] #[Title('Game Master Control')] class ex
         </aside>
         </div>
     </main>
+
+    <!-- Restart Game Confirmation Modal -->
+    @if($showRestartModal)
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4" aria-modal="true">
+            <div class="fixed inset-0 bg-black/80" wire:click="cancelRestartGame"></div>
+            <div class="relative fx-card w-full max-w-md overflow-hidden">
+                <div class="px-5 py-3.5 border-b border-white/10 bg-surface-elev flex items-center justify-between">
+                    <h3 class="fx-display text-lg text-friction">Restart Game?</h3>
+                    <button type="button" wire:click="cancelRestartGame" class="text-slate-400 hover:text-white text-xl leading-none cursor-pointer">&times;</button>
+                </div>
+                <div class="p-5 space-y-4">
+                    <p class="text-sm text-slate-200 leading-relaxed">
+                        Return to Game Setup with all <strong class="text-white">joined players, categories, and settings</strong> kept intact?
+                    </p>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                        This clears all submitted answers, resets every player's score and doubles to 0, and re-opens the lobby so late players can join.
+                    </p>
+                    <div class="flex justify-end gap-2.5 pt-1">
+                        <button type="button" wire:click="cancelRestartGame" class="fx-btn fx-btn-ghost">Cancel</button>
+                        <button type="button" wire:click="restartGame" class="fx-btn fx-btn-danger">Restart Game</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
 
     <!-- Remove Player Modal -->
     @if($confirmingRemovePlayerId)
