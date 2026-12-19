@@ -10,18 +10,8 @@
             <div class="flex items-center gap-[1.2rem]">
                 <x-brand-logo size="text-[2.2rem]" />
                 <span class="w-px h-[1.5rem] bg-white/15"></span>
-                <span id="persistent-phase-label" class="fx-tabular text-[0.95rem] font-bold uppercase tracking-[0.14em] text-slate-400">
+                <span id="persistent-phase-label" class="fx-tabular text-[0.95rem] font-bold uppercase tracking-[0.14em] text-slate-300">
                     {{ $game->name }}
-                </span>
-            </div>
-
-            <div id="persistent-join-banner" class="bg-surface border border-white/15 rounded-[0.55rem] px-[1.2rem] py-[0.55rem] flex items-center gap-[1rem] {{ $game->isJoinLocked() ? 'hidden' : '' }}">
-                <span class="text-slate-300 fx-tabular font-semibold text-[0.95rem]">
-                    {{ $joinUrl }}
-                </span>
-                <span class="w-px h-[1rem] bg-white/15"></span>
-                <span class="text-white fx-tabular font-extrabold text-[1.35rem] tracking-[0.14em]" id="persistent-join-code">
-                    {{ $game->join_code }}
                 </span>
             </div>
         </header>
@@ -830,13 +820,6 @@
         function handleStateUpdate(state) {
             if (state.config) {
                 currentConfig = state.config;
-            }
-
-            var joinBanner = document.getElementById('persistent-join-banner');
-            if (joinBanner) {
-                var joinLocked = state.gameStatus === 'completed'
-                    || (state.gameStatus === 'playing' && !state.showRules);
-                joinBanner.classList.toggle('hidden', joinLocked);
             }
 
             if (state.gameStatus === 'draft' || state.gameStatus === 'ready') {

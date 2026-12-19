@@ -120,9 +120,9 @@
              x-cloak
              @click.outside="open = false"
              :style="menuStyle"
-             class="z-[200] flex flex-col rounded-lg bg-[#141925] border border-white/15 shadow-[0_18px_48px_rgba(0,0,0,0.75)] overflow-hidden">
+             class="z-[200] flex flex-col rounded-lg bg-surface-elev border border-white/18 shadow-[0_18px_48px_rgba(0,0,0,0.75)] overflow-hidden">
             @if($searchable)
-                <div class="p-2 border-b border-white/10 bg-[#10141e]">
+                <div class="p-2 border-b border-white/10 bg-surface">
                     <input type="text"
                            x-ref="searchInput"
                            x-model="search"

@@ -24,10 +24,10 @@
     --font-title: 'Saira Stencil One', ui-sans-serif, system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
-    --color-canvas: #080a0f;
-    --color-surface: #141925;
-    --color-surface-elev: #1c2333;
-    --color-surface-hover: #252e42;
+    --color-canvas: #0e121b;
+    --color-surface: #181f2e;
+    --color-surface-elev: #222b3e;
+    --color-surface-hover: #2c374f;
 
     --color-friction: #f43f50;
     --color-signal: #38bdf8;
@@ -75,44 +75,44 @@
 }
 
 @layer components {
-    /* Subtle matte carbon telemetry grid (no bloom, no gloss) */
+    /* Subtle matte carbon telemetry grid (legible on Retina/Safari & low brightness) */
     .fx-grid-bg {
         background-color: var(--color-canvas);
         background-image:
-            linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+            linear-gradient(to bottom, rgba(148, 163, 184, 0.075) 1px, transparent 1px),
+            linear-gradient(to right, rgba(148, 163, 184, 0.075) 1px, transparent 1px);
         background-size: 32px 32px;
     }
 
     /* Matte Tactical Broadcast primitives */
     .fx-card {
         background-color: var(--color-surface);
-        border: 1px solid rgba(255, 255, 255, 0.14);
+        border: 1px solid rgba(255, 255, 255, 0.17);
         border-radius: 0.625rem;
     }
 
     .fx-subcard {
         background-color: var(--color-surface-elev);
-        border: 1px solid rgba(255, 255, 255, 0.14);
+        border: 1px solid rgba(255, 255, 255, 0.17);
         border-radius: 0.5rem;
     }
 
     .fx-friction-card {
-        background-color: #281219;
-        border: 1px solid rgba(244, 63, 80, 0.55);
+        background-color: #2f151e;
+        border: 1px solid rgba(244, 63, 80, 0.58);
         border-radius: 0.5rem;
     }
 
     .fx-friction-unrevealed {
-        background-color: #241118;
+        background-color: #2a141c;
         background-image: repeating-linear-gradient(
             -45deg,
             transparent,
             transparent 7px,
-            rgba(244, 63, 80, 0.08) 7px,
-            rgba(244, 63, 80, 0.08) 14px
+            rgba(244, 63, 80, 0.1) 7px,
+            rgba(244, 63, 80, 0.1) 14px
         );
-        border: 1px solid rgba(244, 63, 80, 0.48);
+        border: 1px solid rgba(244, 63, 80, 0.5);
         border-radius: 0.5rem;
     }
 
@@ -122,10 +122,10 @@
             -45deg,
             transparent,
             transparent 7px,
-            rgba(255, 255, 255, 0.03) 7px,
-            rgba(255, 255, 255, 0.03) 14px
+            rgba(148, 163, 184, 0.06) 7px,
+            rgba(148, 163, 184, 0.06) 14px
         );
-        border: 1px solid rgba(255, 255, 255, 0.16);
+        border: 1px solid rgba(255, 255, 255, 0.18);
         border-radius: 0.5rem;
     }
 
@@ -142,7 +142,7 @@
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.14em;
-        color: #8b97b0;
+        color: #9aa8c4;
     }
 
     .fx-tabular {
@@ -200,13 +200,13 @@
     }
 
     .fx-input::placeholder {
-        color: #64708a;
+        color: #7b88a3;
     }
 
     .fx-input:focus {
         outline: none;
         border-color: var(--color-signal);
-        background-color: #0c0f16;
+        background-color: #131824;
     }
 
     .fx-btn {
