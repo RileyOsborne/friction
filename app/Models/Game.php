@@ -206,4 +206,13 @@ class Game extends Model
     {
         return $position > $this->top_answers_count;
     }
+
+    /**
+     * Joining and returning to setup lock out once Round 1 starts (after rules are dismissed).
+     */
+    public function isJoinLocked(): bool
+    {
+        return $this->status === 'completed'
+            || ($this->status === 'playing' && !$this->show_rules);
+    }
 }

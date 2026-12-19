@@ -130,6 +130,10 @@ new #[Layout('components.layouts.app')] #[Title('Game Master Control')] class ex
 
     public function returnToSetup(): void
     {
+        if ($this->game->isJoinLocked()) {
+            return;
+        }
+
         $this->getStateMachine()->returnToSetup();
         $this->redirect(route('games.show', $this->game));
     }
@@ -208,7 +212,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Master Control')] class ex
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
-            @if($game->join_code)
+            @if($game->join_code && !$game->isJoinLocked())
                 <span class="fx-badge bg-surface-elev text-white border border-white/15 hidden sm:inline-flex">
                     CODE {{ $game->join_code }}
                 </span>
@@ -216,9 +220,11 @@ new #[Layout('components.layouts.app')] #[Title('Game Master Control')] class ex
             <a href="{{ route('games.present', $game) }}" target="friction-presentation" class="fx-btn fx-btn-primary !py-1.5 !px-3">
                 Present
             </a>
-            <button wire:click="returnToSetup" class="fx-btn fx-btn-ghost !py-1.5 !px-3">
-                Exit Setup
-            </button>
+            @if(!$game->isJoinLocked())
+                <button wire:click="returnToSetup" class="fx-btn fx-btn-ghost !py-1.5 !px-3">
+                    Exit Setup
+                </button>
+            @endif
         </div>
     </header>
 

@@ -35,6 +35,10 @@ class PlayerJoinController extends Controller
             return back()->withErrors(['join_code' => 'Game not found or no longer accepting players.']);
         }
 
+        if ($game->isJoinLocked()) {
+            return back()->withErrors(['join_code' => 'This game has already started and is no longer accepting players.']);
+        }
+
         return redirect()->route('player.select', ['game' => $game->join_code]);
     }
 
@@ -54,6 +58,11 @@ class PlayerJoinController extends Controller
             }
         }
 
+        if ($game->isJoinLocked()) {
+            return redirect()->route('player.join')
+                ->withErrors(['join_code' => 'This game has already started and is no longer accepting players.']);
+        }
+
         // Get players available to claim (GM-created, unclaimed)
         $availablePlayers = $this->connectionService->getAvailableToClaim($game);
 
@@ -68,6 +77,11 @@ class PlayerJoinController extends Controller
 
     public function claimPlayer(Request $request, Game $game)
     {
+        if ($game->isJoinLocked()) {
+            return redirect()->route('player.join')
+                ->withErrors(['join_code' => 'This game has already started and is no longer accepting players.']);
+        }
+
         $validated = $request->validate([
             'player_id' => 'required|exists:players,id',
         ]);
@@ -97,6 +111,11 @@ class PlayerJoinController extends Controller
 
     public function reconnectPlayer(Request $request, Game $game)
     {
+        if ($game->isJoinLocked()) {
+            return redirect()->route('player.join')
+                ->withErrors(['join_code' => 'This game has already started and is no longer accepting players.']);
+        }
+
         $validated = $request->validate([
             'player_id' => 'required|exists:players,id',
         ]);
@@ -122,6 +141,10 @@ class PlayerJoinController extends Controller
 
     public function registerPlayer(Request $request, Game $game)
     {
+        if ($game->isJoinLocked()) {
+            return redirect()->route('player.join')
+                ->withErrors(['join_code' => 'This game has already started and is no longer accepting players.']);
+        }
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'color' => 'nullable|string|max:7',

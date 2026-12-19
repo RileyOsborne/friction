@@ -225,4 +225,54 @@ class PlayerViewTest extends TestCase
             'input_text' => 'Black Mirror',
         ]);
     }
+
+    public function test_joining_and_exit_setup_lock_once_round_one_starts()
+    {
+        $host = \App\Models\User::factory()->create();
+        $this->game->update([
+            'user_id' => $host->id,
+            'status' => 'playing',
+            'show_rules' => true,
+            'current_round' => 1,
+        ]);
+
+        // During rules (before Round 1 begins), join is still open and Exit Setup + CODE are shown
+        $this->assertFalse($this->game->isJoinLocked());
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class)
+            ->post(route('player.join.find'), ['join_code' => $this->game->join_code])
+            ->assertRedirect(route('player.select', $this->game->join_code));
+
+        $this->actingAs($host);
+        Volt::test('pages.games.control', ['game' => $this->game])
+            ->assertSee('CODE ' . $this->game->join_code)
+            ->assertSee('Exit Setup')
+            ->assertSee('Present');
+
+        // Once Round 1 starts (rules dismissed), joining & Exit Setup lock out
+        $this->game->update(['show_rules' => false]);
+        $this->assertTrue($this->game->isJoinLocked());
+
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class)
+            ->post(route('player.join.find'), ['join_code' => $this->game->join_code])
+            ->assertSessionHasErrors('join_code');
+
+        $this->get(route('player.select', $this->game->join_code))
+            ->assertRedirect(route('player.join'))
+            ->assertSessionHasErrors('join_code');
+
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class)
+            ->post(route('player.register', $this->game->join_code), ['name' => 'Latecomer'])
+            ->assertRedirect(route('player.join'))
+            ->assertSessionHasErrors('join_code');
+
+        $this->assertDatabaseMissing('players', [
+            'game_id' => $this->game->id,
+            'name' => 'Latecomer',
+        ]);
+
+        Volt::test('pages.games.control', ['game' => $this->game->fresh()])
+            ->assertDontSee('CODE ' . $this->game->join_code)
+            ->assertDontSee('Exit Setup')
+            ->assertSee('Present');
+    }
 }

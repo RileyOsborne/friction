@@ -10,7 +10,7 @@
                 </span>
             </div>
 
-            <div class="bg-surface border border-white/15 rounded-[0.55rem] px-[1.2rem] py-[0.55rem] flex items-center gap-[1rem]">
+            <div id="persistent-join-banner" class="bg-surface border border-white/15 rounded-[0.55rem] px-[1.2rem] py-[0.55rem] flex items-center gap-[1rem] {{ $game->isJoinLocked() ? 'hidden' : '' }}">
                 <span class="text-slate-400 font-bold uppercase tracking-[0.12em] text-[0.8rem]">
                     Join at {{ preg_replace('#^https?://#', '', join_base_url()) }}
                 </span>
@@ -814,6 +814,13 @@
         function handleStateUpdate(state) {
             if (state.config) {
                 currentConfig = state.config;
+            }
+
+            var joinBanner = document.getElementById('persistent-join-banner');
+            if (joinBanner) {
+                var joinLocked = state.gameStatus === 'completed'
+                    || (state.gameStatus === 'playing' && !state.showRules);
+                joinBanner.classList.toggle('hidden', joinLocked);
             }
 
             if (state.gameStatus === 'draft' || state.gameStatus === 'ready') {
