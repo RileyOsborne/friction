@@ -559,18 +559,20 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
             : 0;
     @endphp
 
-    <!-- Compact Page Header (aligned to the 3-column workspace grid) -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-end mb-4">
-        <div class="lg:col-span-4 xl:col-span-3 min-w-0">
-            <div class="flex flex-wrap items-center gap-1.5 mb-2">
-                <a href="{{ route('games.index') }}"
-                   class="fx-back-btn !px-3">
-                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15 19l-7-7 7-7"/>
-                    </svg>
-                    <span>Games</span>
-                </a>
-                <span class="fx-badge !px-2 border
+    <!-- Compact Top Action Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div class="flex flex-wrap items-center gap-2.5">
+            <a href="{{ route('games.index') }}" class="fx-back-btn">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15 19l-7-7 7-7"/>
+                </svg>
+                <span>Games</span>
+            </a>
+
+            <span class="h-5 w-px bg-white/15 hidden sm:inline-block" aria-hidden="true"></span>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="fx-badge border
                     @switch($game->status)
                         @case('draft') bg-surface-elev text-slate-400 border-white/10 @break
                         @case('ready') bg-signal/10 text-signal border-signal/35 @break
@@ -581,40 +583,22 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                     {{ $game->status }}
                 </span>
                 @if($game->join_code)
-                    <span class="fx-badge !px-2 bg-surface-elev text-white border border-white/15">
-                        {{ $game->join_code }}
+                    <span class="fx-badge bg-surface-elev text-white border border-white/15">
+                        CODE: {{ $game->join_code }}
                     </span>
                 @endif
-                <span class="fx-badge !px-2 bg-surface-elev text-slate-300 border border-white/10">
-                    {{ $assignedRoundsCount }}/{{ $effectiveTotalRounds }} Rds
+                <span class="fx-badge bg-surface-elev text-slate-300 border border-white/10">
+                    {{ $assignedRoundsCount }}/{{ $effectiveTotalRounds }} Rounds
                 </span>
-            </div>
-
-            <div class="group flex items-center gap-2.5 bg-surface border border-white/15 hover:border-white/30 focus-within:border-signal rounded-lg px-3.5 py-1.5 w-full transition"
-                 x-data="{ name: @entangle('gameName') }">
-                <label for="game-name-input" class="sr-only">Game Name</label>
-                <input id="game-name-input"
-                       x-ref="gameNameInput"
-                       type="text"
-                       wire:model.live.debounce.500ms="gameName"
-                       x-model="name"
-                       class="bg-transparent border-0 focus:ring-0 focus:outline-none p-0 font-display font-extrabold tracking-tight text-2xl text-white leading-tight w-full min-w-0 placeholder:text-slate-500"
-                       placeholder="Enter game name...">
-                <button type="button"
-                        @click="$refs.gameNameInput.focus(); $refs.gameNameInput.select()"
-                        class="text-slate-400 group-hover:text-white group-focus-within:text-signal transition shrink-0 cursor-pointer"
-                        title="Rename game">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
-                    </svg>
-                </button>
             </div>
         </div>
 
-        <div class="lg:col-span-8 xl:col-span-9 flex flex-wrap items-center lg:justify-end gap-2.5">
+        <div class="flex items-center gap-2.5 shrink-0">
             <a href="{{ route('games.present', $game) }}" target="friction-presentation" class="fx-btn fx-btn-primary">
                 Present
             </a>
+
+            <span class="h-5 w-px bg-white/15 hidden sm:inline-block" aria-hidden="true"></span>
 
             @if($game->status === 'ready')
                 <button wire:click="startGame" class="fx-btn fx-btn-safe">
@@ -634,8 +618,29 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
 
     <!-- 3-Column Balanced Broadcast Workspace -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        <!-- Column 1: Players Roster + Lobby Join QR -->
-        <section class="lg:col-span-4 xl:col-span-3 fx-card p-4 sm:p-5 flex flex-col gap-4">
+        <!-- Column 1: Game Title + Players Roster + Lobby Join QR -->
+        <div class="lg:col-span-4 xl:col-span-3 flex flex-col gap-3.5 min-w-0">
+            <div class="group fx-card flex items-center gap-2.5 hover:border-white/30 focus-within:!border-signal px-4 py-2.5 w-full transition"
+                 x-data="{ name: @entangle('gameName') }">
+                <label for="game-name-input" class="sr-only">Game Name</label>
+                <input id="game-name-input"
+                       x-ref="gameNameInput"
+                       type="text"
+                       wire:model.live.debounce.500ms="gameName"
+                       x-model="name"
+                       class="bg-transparent border-0 focus:ring-0 focus:outline-none p-0 font-display font-extrabold tracking-tight text-2xl text-white leading-tight w-full min-w-0 placeholder:text-slate-500"
+                       placeholder="Enter game name...">
+                <button type="button"
+                        @click="$refs.gameNameInput.focus(); $refs.gameNameInput.select()"
+                        class="text-slate-400 group-hover:text-white group-focus-within:text-signal transition shrink-0 cursor-pointer"
+                        title="Rename game">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
+                    </svg>
+                </button>
+            </div>
+
+            <section class="fx-card p-4 sm:p-5 flex-1 flex flex-col gap-4">
             <div class="flex items-center justify-between">
                 <div>
                     <p class="fx-kicker">Lobby Roster</p>
@@ -772,7 +777,8 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                     </div>
                 </div>
             @endif
-        </section>
+            </section>
+        </div>
 
         <!-- Column 2: Round Roadmap -->
         <section class="lg:col-span-5 xl:col-span-6 fx-card p-4 sm:p-5 flex flex-col gap-4">
