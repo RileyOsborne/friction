@@ -302,7 +302,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
             return max(1, (int) $this->totalRoundsSetting);
         }
 
-        $activeCount = $this->game->players->filter(fn($p) => $p->isActive())->count();
+        $activeCount = $this->game->players->filter(fn($p) => !$p->isRemoved())->count();
         return $activeCount * ($this->roundsPerPlayer ?: 2);
     }
 
@@ -402,7 +402,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
             ->orderBy('title')
             ->get();
 
-        $activePlayers = $this->game->players->filter(fn($p) => $p->isActive());
+        $activePlayers = $this->game->players->filter(fn($p) => !$p->isRemoved())->sortBy('position')->values();
         $effectivePlayerCount = $activePlayers->count();
         $effectiveTotalRounds = $this->getEffectiveTotalRounds();
         $activeTeamMembers = $this->gameMode === 'team'
@@ -731,7 +731,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
 
     public function checkReady(): void
     {
-        $activePlayers = $this->game->players->filter(fn($p) => $p->isActive());
+        $activePlayers = $this->game->players->filter(fn($p) => !$p->isRemoved());
         $effectivePlayerCount = $activePlayers->count();
         $effectiveTotalRounds = $this->getEffectiveTotalRounds();
 

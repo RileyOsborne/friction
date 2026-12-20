@@ -165,7 +165,7 @@ class GameStateDTO
             all_answered: $turnInfo['allAnswered'],
             category_title: $categoryTitle,
             category_description: $categoryDescription,
-            players: $game->players->filter(fn($p) => $p->isActive())->map(fn($p) => [
+            players: $game->players->filter(fn($p) => $isLobby ? !$p->isRemoved() : $p->isActive())->map(fn($p) => [
                 'id' => $p->id,
                 'name' => $p->name,
                 'color' => $p->color,
