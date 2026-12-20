@@ -40,6 +40,11 @@ if (!function_exists('join_base_url')) {
      */
     function join_base_url(): string
     {
+        $override = rtrim((string) env('JOIN_BASE_URL', ''), '/');
+        if ($override !== '') {
+            return $override;
+        }
+
         $request = request();
         $host = $request->getHost();
 

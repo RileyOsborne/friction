@@ -108,6 +108,19 @@ class Player extends Model
     }
 
     /**
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany<\App\Models\TeamMember, $this>
+     */
+    public function teamMembers(): HasMany
+    {
+        return $this->hasMany(TeamMember::class, 'player_id');
+    }
+
+    public function activeTeamMembers()
+    {
+        return $this->teamMembers()->whereNull('removed_at');
+    }
+
+    /**
      * Check if player can use their double.
      * Counts doubles already used against the game's doubles_per_player limit.
      */

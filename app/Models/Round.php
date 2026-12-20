@@ -60,6 +60,30 @@ class Round extends Model
         return $this->hasMany(PlayerAnswer::class);
     }
 
+    /**
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany<\App\Models\RoundDouble, $this>
+     */
+    public function roundDoubles(): HasMany
+    {
+        return $this->hasMany(RoundDouble::class);
+    }
+
+    /**
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany<\App\Models\TeamRoundSignal, $this>
+     */
+    public function teamRoundSignals(): HasMany
+    {
+        return $this->hasMany(TeamRoundSignal::class);
+    }
+
+    /**
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany<\App\Models\TeamSuggestion, $this>
+     */
+    public function teamSuggestions(): HasMany
+    {
+        return $this->hasMany(TeamSuggestion::class);
+    }
+
     public function getCurrentAnswer(): ?Answer
     {
         if ($this->current_slide === 0) {

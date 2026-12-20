@@ -160,7 +160,7 @@ new #[Layout('components.layouts.app')] #[Title('Games')] class extends Componen
                             <span class="fx-kicker text-slate-400">02 · Lobby</span>
                             <h3 class="fx-display text-xl text-white">Players Join Live</h3>
                             <p class="text-xs text-slate-400 leading-relaxed">
-                                Players scan the QR code or enter the room code on their phone—no account needed.
+                                Players scan the QR code or enter the room code on their device—no account needed.
                             </p>
                         </div>
                         <span class="fx-tabular text-[11px] text-slate-500">Supports 1–12+ players</span>
@@ -195,7 +195,7 @@ new #[Layout('components.layouts.app')] #[Title('Games')] class extends Componen
                     <tbody class="divide-y divide-white/[0.06]">
                         @foreach($games as $game)
                             <tr wire:key="game-row-{{ $game->id }}"
-                                wire:click="viewGame('{{ $game->id }}')"
+                                wire:click="viewGame('{{ $game->join_code }}')"
                                 class="hover:bg-surface-elev/70 group cursor-pointer">
                                 <td class="px-5 py-3.5">
                                     <div class="font-semibold text-white text-sm sm:text-base group-hover:text-signal transition">{{ $game->name }}</div>
@@ -236,7 +236,7 @@ new #[Layout('components.layouts.app')] #[Title('Games')] class extends Componen
                                                 Resume
                                             </a>
                                         @elseif($game->status === 'ready')
-                                            <button wire:click="startGame('{{ $game->id }}')" class="fx-btn fx-btn-safe !py-1.5 !px-3">
+                                            <button wire:click="startGame('{{ $game->join_code }}')" class="fx-btn fx-btn-safe !py-1.5 !px-3">
                                                 Start
                                             </button>
                                             <a href="{{ route('games.show', $game) }}" class="fx-btn fx-btn-ghost !py-1.5 !px-3">

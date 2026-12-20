@@ -244,22 +244,20 @@ class PlayerViewTest extends TestCase
 
         $this->actingAs($host);
         Volt::test('pages.games.control', ['game' => $this->game])
-            ->assertSee('CODE ' . $this->game->join_code)
+            ->assertSee($this->game->join_code)
+            ->assertSee('Show Join QR')
             ->assertSee('Restart Game')
             ->assertDontSee('Exit Setup')
             ->assertSee('Present');
 
-        // Once Round 1 starts (rules dismissed), joining & Exit Setup lock out
+        // Once Round 1 starts (rules dismissed), new player registration locks out, while select shows full/rejoin view
         $this->game->update(['show_rules' => false]);
         $this->assertTrue($this->game->isJoinLocked());
 
-        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class)
-            ->post(route('player.join.find'), ['join_code' => $this->game->join_code])
-            ->assertSessionHasErrors('join_code');
-
         $this->get(route('player.select', $this->game->join_code))
-            ->assertRedirect(route('player.join'))
-            ->assertSessionHasErrors('join_code');
+            ->assertOk()
+            ->assertSee('In-Progress Game Is Full')
+            ->assertDontSee('Join Game');
 
         $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class)
             ->post(route('player.register', $this->game->join_code), ['name' => 'Latecomer'])
@@ -271,11 +269,21 @@ class PlayerViewTest extends TestCase
             'name' => 'Latecomer',
         ]);
 
-        Volt::test('pages.games.control', ['game' => $this->game->fresh()])
-            ->assertDontSee('CODE ' . $this->game->join_code)
+        // Join code chip persists in GM header, and toggling Show Join QR temporarily unlocks joining
+        $control = Volt::test('pages.games.control', ['game' => $this->game->fresh()])
+            ->assertSee($this->game->join_code)
             ->assertDontSee('Exit Setup')
             ->assertSee('Restart Game')
-            ->assertSee('Present');
+            ->assertSee('Present')
+            ->call('toggleJoinOverlay')
+            ->assertSee('Resume Presentation');
+
+        $this->assertFalse($this->game->fresh()->isJoinLocked());
+        $this->get(route('player.select', $this->game->join_code))->assertOk();
+
+        // Resuming presentation re-locks joining cleanly
+        $control->call('toggleJoinOverlay')->assertSee('Show Join QR');
+        $this->assertTrue($this->game->fresh()->isJoinLocked());
     }
 
     public function test_gm_restart_game_resets_answers_and_scores_while_preserving_setup_and_players()

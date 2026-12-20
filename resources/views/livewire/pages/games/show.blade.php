@@ -2,6 +2,8 @@
 
 use App\Models\Game;
 use App\Models\Player;
+use App\Models\PlayerSession;
+use App\Models\TeamMember;
 use App\Models\Category;
 use App\Models\Topic;
 use App\Models\Answer;
@@ -16,8 +18,11 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
     protected ?GameStateMachine $stateMachine = null;
 
     public string $gameName = '';
+    public string $gameMode = 'classic';
+    public int $totalRoundsSetting = 10;
     public string $newPlayerName = '';
     public string $newPlayerColor = '#3B82F6';
+    public string $newMemberName = '';
 
     public array $roundCategories = [];
 
@@ -55,8 +60,10 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
     public function mount(Game $game): void
     {
         abort_unless($game->user_id === auth()->id(), 403);
-        $this->game = $game->load(['players', 'rounds.category']);
+        $this->game = $game->load(['players', 'teamMembers', 'rounds.category']);
         $this->gameName = $game->name;
+        $this->gameMode = $game->mode ?? 'classic';
+        $this->totalRoundsSetting = max(1, (int) ($game->total_rounds ?: 10));
         $this->newPlayerColor = Player::nextAvailableColor(
             $this->game->players->filter(fn($p) => $p->isActive())->pluck('color')
         );
@@ -81,6 +88,224 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
         $this->checkReady();
     }
 
+    public function setGameMode(string $mode): void
+    {
+        if (!in_array($mode, ['classic', 'blind', 'team'], true) || $mode === $this->gameMode) {
+            return;
+        }
+
+        $previousMode = $this->gameMode;
+        $this->gameMode = $mode;
+
+        if ($mode === 'classic') {
+            $this->thinkingTime = 60;
+            $this->turnTime = 15;
+            $this->doublesPerPlayer = 1;
+            $this->game->update([
+                'mode' => 'classic',
+                'allow_duplicates' => false,
+                'thinking_time' => $this->thinkingTime,
+                'turn_time' => $this->turnTime,
+                'doubles_per_player' => $this->doublesPerPlayer,
+            ]);
+        } elseif ($mode === 'blind') {
+            $this->thinkingTime = 45;
+            $this->turnTime = 0;
+            $this->doublesPerPlayer = 1;
+            $this->totalRoundsSetting = max(1, min(30, $this->totalRoundsSetting ?: 10));
+            $this->game->update([
+                'mode' => 'blind',
+                'allow_duplicates' => true,
+                'thinking_time' => $this->thinkingTime,
+                'turn_time' => $this->turnTime,
+                'doubles_per_player' => $this->doublesPerPlayer,
+                'total_rounds' => $this->totalRoundsSetting,
+            ]);
+        } elseif ($mode === 'team') {
+            $this->thinkingTime = 90;
+            $this->turnTime = 30;
+            $this->doublesPerPlayer = 2;
+            $this->game->update([
+                'mode' => 'team',
+                'allow_duplicates' => false,
+                'thinking_time' => $this->thinkingTime,
+                'turn_time' => $this->turnTime,
+                'doubles_per_player' => $this->doublesPerPlayer,
+            ]);
+        }
+
+        // Preserve connected & GM-added players across Team <-> Solo/Blind mode switches
+        if ($previousMode === 'team' && $mode !== 'team') {
+            $members = $this->game->teamMembers()->whereNull('removed_at')->orderBy('created_at')->get();
+            if ($members->isNotEmpty()) {
+                // Remove old Team seats and promote each TeamMember to a solo Player seat
+                $this->game->players()->delete();
+                $usedColors = [];
+                foreach ($members as $idx => $member) {
+                    $color = Player::nextAvailableColor($usedColors);
+                    $usedColors[] = $color;
+
+                    $newPlayer = $this->game->players()->create([
+                        'name' => $member->name,
+                        'color' => $color,
+                        'position' => $idx + 1,
+                        'total_score' => 0,
+                        'double_used' => false,
+                    ]);
+
+                    if ($member->session_token) {
+                        PlayerSession::create([
+                            'player_id' => $newPlayer->id,
+                            'game_id' => $this->game->id,
+                            'session_token' => $member->session_token,
+                            'last_seen_at' => $member->last_seen_at ?? now(),
+                            'user_agent' => $member->user_agent,
+                        ]);
+                    }
+                }
+                $this->game->teamMembers()->delete();
+            }
+        } elseif ($previousMode !== 'team' && $mode === 'team') {
+            $soloPlayers = $this->game->players()->whereNull('removed_at')->orderBy('position')->with('sessions')->get();
+            if ($soloPlayers->isNotEmpty()) {
+                foreach ($soloPlayers as $solo) {
+                    $latestSession = $solo->sessions->sortByDesc('last_seen_at')->first();
+                    $this->game->teamMembers()->create([
+                        'player_id' => null,
+                        'name' => mb_substr($solo->name, 0, 60),
+                        'session_token' => $latestSession?->session_token,
+                        'last_seen_at' => $latestSession?->last_seen_at,
+                        'user_agent' => $latestSession?->user_agent,
+                    ]);
+                }
+                $this->game->players()->delete();
+            }
+        }
+
+        $this->game->refresh();
+        $this->game->load(['players', 'teamMembers']);
+        $this->game->recalculateFromPlayers();
+        $this->game->refresh();
+        $this->newPlayerColor = Player::nextAvailableColor(
+            $this->game->players->filter(fn($p) => $p->isActive())->pluck('color')
+        );
+        $this->checkReady();
+
+        if ($this->game->join_code) {
+            $this->broadcastLobbyState();
+        }
+    }
+
+    public function renameTeam(string $playerId, string $name): void
+    {
+        $clean = trim($name);
+        if ($clean === '') return;
+
+        $player = $this->game->players()->find($playerId);
+        if ($player) {
+            $player->update(['name' => mb_substr($clean, 0, 100)]);
+            $this->game->refresh();
+            if ($this->game->join_code) {
+                $this->broadcastLobbyState();
+            }
+        }
+    }
+
+    public function renameMember(string $memberId, string $name): void
+    {
+        $clean = trim($name);
+        if ($clean === '') return;
+
+        $member = $this->game->teamMembers()->find($memberId);
+        if ($member) {
+            $member->update(['name' => mb_substr($clean, 0, 60)]);
+            $this->game->load(['players', 'teamMembers']);
+            if ($this->game->join_code) {
+                $this->broadcastLobbyState();
+            }
+        }
+    }
+
+    public function addMember(): void
+    {
+        $clean = trim($this->newMemberName);
+        if ($clean === '') return;
+
+        $activeTeams = $this->game->players()
+            ->whereNull('removed_at')
+            ->orderBy('position')
+            ->withCount(['teamMembers as active_members_count' => fn ($q) => $q->whereNull('removed_at')])
+            ->get();
+
+        // Auto-assign to the team with the fewest active members (GM can reassign or randomize anytime)
+        $targetTeam = $activeTeams
+            ->sortBy(fn ($t) => sprintf('%04d-%04d', $t->active_members_count ?? 0, $t->position))
+            ->first();
+
+        $this->game->teamMembers()->create([
+            'player_id' => $targetTeam?->id,
+            'name' => mb_substr($clean, 0, 60),
+        ]);
+
+        $this->newMemberName = '';
+        $this->game->load(['players', 'teamMembers']);
+
+        if ($this->game->join_code) {
+            $this->broadcastLobbyState();
+        }
+    }
+
+    public function assignMemberToTeam(string $memberId, ?string $teamId): void
+    {
+        $member = $this->game->teamMembers()->find($memberId);
+        if (!$member) return;
+
+        $validTeamId = $teamId ? $this->game->players()->where('id', $teamId)->value('id') : null;
+        $member->update(['player_id' => $validTeamId]);
+        $this->game->load(['players', 'teamMembers']);
+
+        if ($this->game->join_code) {
+            $this->broadcastLobbyState();
+        }
+    }
+
+    public function removeMember(string $memberId): void
+    {
+        $this->game->teamMembers()->where('id', $memberId)->delete();
+        $this->game->load(['players', 'teamMembers']);
+
+        if ($this->game->join_code) {
+            $this->broadcastLobbyState();
+        }
+    }
+
+    public function randomizeTeams(): void
+    {
+        $teams = $this->game->players()->whereNull('removed_at')->orderBy('position')->get();
+        if ($teams->isEmpty()) return;
+
+        $members = $this->game->teamMembers()->whereNull('removed_at')->get()->shuffle()->values();
+        foreach ($members as $index => $member) {
+            $targetTeam = $teams[$index % $teams->count()];
+            $member->update(['player_id' => $targetTeam->id]);
+        }
+
+        $this->game->load(['players', 'teamMembers']);
+        if ($this->game->join_code) {
+            $this->broadcastLobbyState();
+        }
+    }
+
+    public function getEffectiveTotalRounds(): int
+    {
+        if ($this->gameMode === 'blind') {
+            return max(1, (int) $this->totalRoundsSetting);
+        }
+
+        $activeCount = $this->game->players->filter(fn($p) => $p->isActive())->count();
+        return $activeCount * ($this->roundsPerPlayer ?: 2);
+    }
+
     public function updatedGameName(): void
     {
         $this->game->update(['name' => $this->gameName]);
@@ -90,11 +315,12 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
     {
         if (in_array($property, [
             'topAnswersCount', 'frictionPenalty', 'notOnListPenalty', 
-            'roundsPerPlayer', 'doubleMultiplier', 'doublesPerPlayer', 
+            'roundsPerPlayer', 'totalRoundsSetting', 'doubleMultiplier', 'doublesPerPlayer', 
             'maxAnswersPerCategory', 'thinkingTime', 'turnTime'
         ])) {
             $this->thinkingTime = max(0, min(180, (int) $this->thinkingTime));
             $this->turnTime = max(0, min(120, (int) $this->turnTime));
+            $this->totalRoundsSetting = max(1, min(30, (int) $this->totalRoundsSetting));
             $this->persistScoringSettings();
         }
     }
@@ -107,6 +333,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
             'frictionPenalty' => [-20, 0],
             'notOnListPenalty' => [-20, 0],
             'roundsPerPlayer' => [1, 10],
+            'totalRoundsSetting' => [1, 30],
             'doublesPerPlayer' => [0, 5],
             'thinkingTime' => [0, 180],
             'turnTime' => [0, 120],
@@ -123,7 +350,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
 
     private function persistScoringSettings(): void
     {
-        $this->game->update([
+        $updates = [
             'top_answers_count' => $this->topAnswersCount,
             'friction_penalty' => $this->frictionPenalty,
             'not_on_list_penalty' => $this->notOnListPenalty,
@@ -133,7 +360,13 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
             'max_answers_per_category' => $this->maxAnswersPerCategory,
             'thinking_time' => $this->thinkingTime,
             'turn_time' => $this->turnTime,
-        ]);
+        ];
+
+        if ($this->gameMode === 'blind') {
+            $updates['total_rounds'] = $this->totalRoundsSetting;
+        }
+
+        $this->game->update($updates);
 
         $this->game->recalculateFromPlayers();
         $this->game->refresh();
@@ -171,7 +404,10 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
 
         $activePlayers = $this->game->players->filter(fn($p) => $p->isActive());
         $effectivePlayerCount = $activePlayers->count();
-        $effectiveTotalRounds = $effectivePlayerCount * ($this->game->rounds_per_player ?? 2);
+        $effectiveTotalRounds = $this->getEffectiveTotalRounds();
+        $activeTeamMembers = $this->gameMode === 'team'
+            ? $this->game->teamMembers()->whereNull('removed_at')->orderBy('created_at')->get()
+            : collect();
 
         return [
             'categories' => $categories,
@@ -180,6 +416,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
             'effectivePlayerCount' => $effectivePlayerCount,
             'effectiveTotalRounds' => $effectiveTotalRounds,
             'activePlayers' => $activePlayers,
+            'activeTeamMembers' => $activeTeamMembers,
         ];
     }
 
@@ -456,8 +693,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
     public function randomizeAllCategories(): void
     {
         $this->showRandomizeModal = false;
-        $activePlayers = $this->game->players->filter(fn($p) => $p->isActive());
-        $effectiveTotalRounds = $activePlayers->count() * ($this->game->rounds_per_player ?? 2);
+        $effectiveTotalRounds = $this->getEffectiveTotalRounds();
 
         $available = auth()->user()->categories()->with('topic')
             ->whereHas('answers', function ($q) {
@@ -486,7 +722,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
 
     public function refreshPlayerStatus(): void
     {
-        $this->game->load('players');
+        $this->game->load(['players', 'teamMembers']);
         if ($this->game->join_code) {
             $this->broadcastLobbyState();
         }
@@ -497,15 +733,20 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
     {
         $activePlayers = $this->game->players->filter(fn($p) => $p->isActive());
         $effectivePlayerCount = $activePlayers->count();
-        $effectiveTotalRounds = $effectivePlayerCount * ($this->game->rounds_per_player ?? 2);
+        $effectiveTotalRounds = $this->getEffectiveTotalRounds();
 
         if ($this->game->player_count !== $effectivePlayerCount) {
             $this->game->recalculateFromPlayers();
             $this->game->refresh();
         }
 
+        if ($this->gameMode === 'blind' && $this->game->total_rounds !== $effectiveTotalRounds) {
+            $this->game->update(['total_rounds' => $effectiveTotalRounds]);
+            $this->game->refresh();
+        }
+
         $hasPlayers = $effectivePlayerCount > 0;
-        $roundsReady = $this->game->rounds()->count() >= $effectiveTotalRounds;
+        $roundsReady = $effectiveTotalRounds > 0 && $this->game->rounds()->count() >= $effectiveTotalRounds;
 
         if ($hasPlayers && $roundsReady && $this->game->status === 'draft') {
             $this->game->update(['status' => 'ready']);
@@ -640,19 +881,44 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                 </button>
             </div>
 
-            <section class="fx-card p-4 sm:p-5 flex-1 flex flex-col gap-4">
-            <div class="flex items-center justify-between">
+            <section class="fx-card p-4 sm:p-5 flex-1 flex flex-col gap-3.5">
+            @php
+                $isTeamMode = $gameMode === 'team';
+                $memberCountByTeam = $isTeamMode
+                    ? $activeTeamMembers->whereNotNull('player_id')->groupBy('player_id')->map->count()
+                    : collect();
+                $teamAssignOptions = $isTeamMode
+                    ? array_merge(
+                        [['value' => '', 'label' => 'Unassigned']],
+                        $activePlayers->map(fn($t) => ['value' => $t->id, 'label' => $t->name])->values()->all()
+                    )
+                    : [];
+            @endphp
+
+            <div class="flex items-center justify-between gap-2">
                 <div>
                     <p class="fx-kicker">Lobby Roster</p>
-                    <h2 class="fx-display text-xl text-white mt-0.5">Players</h2>
+                    <h2 class="fx-display text-xl text-white mt-0.5">{{ $isTeamMode ? 'Teams' : 'Players' }}</h2>
                 </div>
-                <span class="fx-tabular text-xs font-bold text-slate-400">{{ $activePlayers->count() }} active</span>
+                <div class="flex items-center gap-2">
+                    @if($isTeamMode && $activeTeamMembers->isNotEmpty() && $activePlayers->count() > 1)
+                        <button type="button"
+                                wire:click="randomizeTeams"
+                                title="Shuffle all joined players evenly across teams"
+                                class="fx-btn fx-btn-ghost !py-1 !px-2.5 !text-[10px]">
+                            Randomize
+                        </button>
+                    @endif
+                    <span class="fx-tabular text-xs font-bold text-slate-400">
+                        {{ $activePlayers->count() }} {{ $isTeamMode ? \Illuminate\Support\Str::plural('team', $activePlayers->count()) : 'active' }}
+                    </span>
+                </div>
             </div>
 
-            <div class="space-y-2 max-h-[380px] overflow-y-auto pr-1 custom-scrollbar" id="players-list">
+            <div class="space-y-2 {{ $isTeamMode ? 'max-h-[190px]' : 'max-h-[260px]' }} overflow-y-auto pr-1 custom-scrollbar" id="players-list">
                 @forelse($activePlayers as $player)
-                    <div class="fx-subcard px-3 py-2.5 flex items-center justify-between gap-2 group" data-player-id="{{ $player->id }}">
-                        <div class="flex items-center gap-2.5 min-w-0">
+                    <div wire:key="seat-row-{{ $player->id }}" class="fx-subcard px-3 py-2 flex items-center justify-between gap-2 group" data-player-id="{{ $player->id }}">
+                        <div class="flex items-center gap-2.5 min-w-0 flex-1">
                             <div class="drag-handle cursor-grab text-slate-600 hover:text-slate-300 transition shrink-0">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8h16M4 16h16"/>
@@ -660,17 +926,40 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                             </div>
                             <button type="button"
                                     wire:click="openColorModal('{{ $player->id }}')"
-                                    title="Change player color"
+                                    title="Change {{ $isTeamMode ? 'team' : 'player' }} color"
                                     class="w-4 h-4 rounded-full shrink-0 ring-1 ring-white/25 hover:ring-2 hover:ring-white hover:scale-110 transition cursor-pointer"
                                     style="background-color: {{ $player->color }}"></button>
-                            <span class="font-semibold text-sm text-white truncate">{{ $player->name }}</span>
+                            <div class="flex items-center gap-1.5 min-w-0 flex-1" x-data>
+                                <input type="text"
+                                       x-ref="seatInput"
+                                       value="{{ $player->name }}"
+                                       @change="$wire.renameTeam('{{ $player->id }}', $event.target.value)"
+                                       @keydown.enter.prevent="$event.target.blur()"
+                                       title="Click to rename {{ $isTeamMode ? 'team' : 'player' }}"
+                                       class="bg-transparent border-0 border-b border-transparent hover:border-white/25 focus:border-signal p-0 pb-0.5 focus:ring-0 focus:outline-none font-semibold text-sm text-white w-full min-w-0 truncate transition">
+                                <button type="button"
+                                        @click="$refs.seatInput.focus(); $refs.seatInput.select()"
+                                        title="Rename {{ $isTeamMode ? 'team' : 'player' }}"
+                                        class="text-slate-500 hover:text-signal transition shrink-0 cursor-pointer">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
+                                    </svg>
+                                </button>
+                            </div>
                         </div>
                         <div class="flex items-center gap-2 shrink-0">
-                            <span class="fx-badge !text-[10px] !py-0.5 !px-1.5 border {{ $player->isGmCreated() ? 'bg-surface text-slate-400 border-white/10' : ($player->isConnected() ? 'bg-safe/10 text-safe border-safe/30' : 'bg-surface text-slate-500 border-white/10') }}">
-                                {{ $player->isGmCreated() ? 'GM' : ($player->isConnected() ? 'Joined' : 'Wait') }}
-                            </span>
+                            @if($isTeamMode)
+                                @php $mCount = (int) ($memberCountByTeam[$player->id] ?? 0); @endphp
+                                <span class="fx-badge !text-[10px] !py-0.5 !px-1.5 border {{ $mCount > 0 ? 'bg-safe/10 text-safe border-safe/30' : 'bg-surface text-slate-400 border-white/10' }}">
+                                    {{ $mCount }} {{ \Illuminate\Support\Str::plural('mbr', $mCount) }}
+                                </span>
+                            @else
+                                <span class="fx-badge !text-[10px] !py-0.5 !px-1.5 border {{ $player->isGmCreated() ? 'bg-surface text-slate-400 border-white/10' : ($player->isConnected() ? 'bg-safe/10 text-safe border-safe/30' : 'bg-surface text-slate-500 border-white/10') }}">
+                                    {{ $player->isGmCreated() ? 'GM' : ($player->isConnected() ? 'Joined' : 'Wait') }}
+                                </span>
+                            @endif
                             <button wire:click="removePlayer('{{ $player->id }}')"
-                                    title="Remove player"
+                                    title="Remove {{ $isTeamMode ? 'team' : 'player' }}"
                                     class="text-slate-600 hover:text-friction transition cursor-pointer">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
@@ -679,32 +968,130 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                         </div>
                     </div>
                 @empty
-                    <div class="py-8 px-4 border border-dashed border-white/15 rounded-lg text-center bg-canvas/50">
-                        <p class="text-xs font-bold uppercase tracking-wider text-slate-300">No players yet</p>
+                    <div class="py-6 px-4 border border-dashed border-white/15 rounded-lg text-center bg-canvas/50">
+                        <p class="text-xs font-bold uppercase tracking-wider text-slate-300">No {{ $isTeamMode ? 'teams' : 'players' }} yet</p>
                         <p class="text-sm text-slate-400 mt-1.5">Add manually or share the join code below</p>
                     </div>
                 @endforelse
             </div>
 
-            <div class="pt-3 border-t border-white/10 space-y-2.5">
-                <div class="flex gap-2">
+            @if($isTeamMode)
+                <!-- Compact Add Team Bar -->
+                <div class="flex gap-1.5">
                     <input type="text"
                            wire:model="newPlayerName"
                            wire:keydown.enter="addPlayer"
-                           placeholder="Add player name..."
-                           class="fx-input flex-1">
+                           placeholder="Add team name..."
+                           class="fx-input flex-1 !py-2 text-sm">
 
                     <button type="button"
                             wire:click="openColorModal"
-                            title="Pick player color"
-                            class="w-10 h-10 shrink-0 rounded-md border border-white/25 hover:border-white/55 p-1 bg-canvas transition cursor-pointer">
+                            title="Pick team color"
+                            class="w-9 h-9 shrink-0 rounded-md border border-white/25 hover:border-white/55 p-1 bg-canvas transition cursor-pointer">
                         <span class="block w-full h-full rounded-sm" style="background-color: {{ $newPlayerColor }}"></span>
                     </button>
+
+                    <button type="button" wire:click="addPlayer" class="fx-btn fx-btn-primary !py-2 !px-3 shrink-0">
+                        + Team
+                    </button>
                 </div>
-                <button wire:click="addPlayer" class="fx-btn fx-btn-primary w-full">
-                    + Add Player
-                </button>
-            </div>
+
+                <!-- Players Section (GM-added + Phone-joined) -->
+                <div class="pt-3 border-t border-white/10 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="fx-kicker">Players</span>
+                        <span class="fx-tabular text-[11px] font-bold text-slate-400">{{ $activeTeamMembers->count() }} {{ \Illuminate\Support\Str::plural('player', $activeTeamMembers->count()) }}</span>
+                    </div>
+
+                    @if($activeTeamMembers->isEmpty())
+                        <p class="text-xs text-slate-400 bg-canvas/40 border border-dashed border-white/10 rounded-md px-3 py-2 text-center">
+                            Add players below or have them join with the code to assign or randomize teams.
+                        </p>
+                    @else
+                        <div class="space-y-1.5 max-h-[185px] overflow-y-auto pr-1 custom-scrollbar">
+                            @foreach($activeTeamMembers as $member)
+                                <div wire:key="member-row-{{ $member->id }}" class="bg-canvas/60 border border-white/10 rounded-md px-2.5 py-1.5 flex items-center justify-between gap-2">
+                                    <div class="flex items-center gap-1.5 min-w-0 flex-1" x-data>
+                                        @if($member->isConnected())
+                                            <span class="w-1.5 h-1.5 rounded-full shrink-0 bg-safe" title="Connected on device"></span>
+                                        @elseif($member->session_token === null)
+                                            <span class="fx-tabular text-[9px] font-bold uppercase px-1 py-0.5 rounded bg-surface text-slate-400 border border-white/10 shrink-0" title="GM-controlled (or claimable on a device)">GM</span>
+                                        @else
+                                            <span class="w-1.5 h-1.5 rounded-full shrink-0 bg-slate-500" title="Disconnected"></span>
+                                        @endif
+                                        <input type="text"
+                                               x-ref="memberInput"
+                                               value="{{ $member->name }}"
+                                               @change="$wire.renameMember('{{ $member->id }}', $event.target.value)"
+                                               @keydown.enter.prevent="$event.target.blur()"
+                                               title="Click to rename player"
+                                               class="bg-transparent border-0 border-b border-transparent hover:border-white/25 focus:border-signal p-0 pb-0.5 focus:ring-0 focus:outline-none text-xs font-semibold text-white w-full min-w-0 truncate transition">
+                                        <button type="button"
+                                                @click="$refs.memberInput.focus(); $refs.memberInput.select()"
+                                                title="Rename player"
+                                                class="text-slate-500 hover:text-signal transition shrink-0 cursor-pointer">
+                                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
+                                            </svg>
+                                        </button>
+                                    </div>
+                                    <div class="w-28 shrink-0">
+                                        <x-fx-select
+                                            :options="$teamAssignOptions"
+                                            :value="$member->player_id"
+                                            placeholder="Assign..."
+                                            :compact="true"
+                                            :min-menu-width="150"
+                                            trigger-class="bg-surface border border-white/15 text-slate-200 hover:border-white/30"
+                                            on-select="$wire.assignMemberToTeam('{{ $member->id }}', value)"
+                                        />
+                                    </div>
+                                    <button type="button"
+                                            wire:click="removeMember('{{ $member->id }}')"
+                                            title="Remove player"
+                                            class="text-slate-600 hover:text-friction transition cursor-pointer shrink-0">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+
+                    <!-- Compact Add Player Bar -->
+                    <div class="flex gap-1.5">
+                        <input type="text"
+                               wire:model="newMemberName"
+                               wire:keydown.enter="addMember"
+                               placeholder="Add player name..."
+                               class="fx-input flex-1 !py-2 text-sm">
+                        <button type="button" wire:click="addMember" class="fx-btn fx-btn-ghost !py-2 !px-3 shrink-0 border-signal/40 text-signal hover:text-white">
+                            + Player
+                        </button>
+                    </div>
+                </div>
+            @else
+                <div class="pt-3 border-t border-white/10 space-y-2">
+                    <div class="flex gap-2">
+                        <input type="text"
+                               wire:model="newPlayerName"
+                               wire:keydown.enter="addPlayer"
+                               placeholder="Add player name..."
+                               class="fx-input flex-1">
+
+                        <button type="button"
+                                wire:click="openColorModal"
+                                title="Pick player color"
+                                class="w-10 h-10 shrink-0 rounded-md border border-white/25 hover:border-white/55 p-1 bg-canvas transition cursor-pointer">
+                            <span class="block w-full h-full rounded-sm" style="background-color: {{ $newPlayerColor }}"></span>
+                        </button>
+                    </div>
+                    <button wire:click="addPlayer" class="fx-btn fx-btn-primary w-full">
+                        + Add Player
+                    </button>
+                </div>
+            @endif
 
             <!-- Docked Lobby Join & QR Card -->
             @if($game->join_code)
@@ -819,13 +1206,18 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                 </div>
             </div>
 
-            <!-- Rounds List -->
-            <div class="space-y-2.5 flex-1 max-h-[540px] overflow-y-auto pr-1 custom-scrollbar">
+            <!-- Rounds List (fills exact available column height down to Lineup Progress on desktop) -->
+            <div class="relative flex-1 min-h-[260px]">
+                <div class="space-y-2.5 max-lg:max-h-[540px] lg:absolute lg:inset-0 overflow-y-auto pr-1 custom-scrollbar">
                 @if($effectiveTotalRounds === 0)
                     <div class="h-full min-h-[240px] border border-dashed border-white/15 rounded-lg flex flex-col items-center justify-center text-center p-8 bg-canvas/40">
                         <p class="fx-display text-2xl sm:text-3xl text-white leading-none mb-2">No Active Rounds Yet</p>
                         <p class="text-sm sm:text-base text-slate-300 max-w-md leading-relaxed">
-                            Add at least one player on the left to generate rounds ({{ $roundsPerPlayer }} {{ \Illuminate\Support\Str::plural('round', $roundsPerPlayer) }} per player).
+                            @if($isTeamMode)
+                                Add at least one team on the left to generate rounds ({{ $roundsPerPlayer }} {{ \Illuminate\Support\Str::plural('round', $roundsPerPlayer) }} per team).
+                            @else
+                                Add at least one player on the left to generate rounds ({{ $roundsPerPlayer }} {{ \Illuminate\Support\Str::plural('round', $roundsPerPlayer) }} per player).
+                            @endif
                         </p>
                     </div>
                 @else
@@ -874,15 +1266,22 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
 
                     @if($effectiveTotalRounds < 6)
                         <div class="mt-3 px-3.5 py-2.5 rounded-lg border border-dashed border-white/12 bg-canvas/35 text-xs text-slate-400 flex items-center justify-between gap-2">
-                            <span>Each additional player adds <strong class="text-slate-200">{{ $roundsPerPlayer }} more {{ $roundsPerPlayer === 1 ? 'round' : 'rounds' }}</strong> to the lineup.</span>
+                            @if($gameMode === 'blind')
+                                <span>Blind mode uses fixed <strong class="text-slate-200">{{ $effectiveTotalRounds }} total {{ $effectiveTotalRounds === 1 ? 'round' : 'rounds' }}</strong> regardless of player count.</span>
+                            @elseif($isTeamMode)
+                                <span>Each additional team adds <strong class="text-slate-200">{{ $roundsPerPlayer }} more {{ $roundsPerPlayer === 1 ? 'round' : 'rounds' }}</strong> to the lineup.</span>
+                            @else
+                                <span>Each additional player adds <strong class="text-slate-200">{{ $roundsPerPlayer }} more {{ $roundsPerPlayer === 1 ? 'round' : 'rounds' }}</strong> to the lineup.</span>
+                            @endif
                             <span class="fx-tabular text-slate-500 shrink-0">{{ $totalCategories }} in library</span>
                         </div>
                     @endif
                 @endif
+                </div>
             </div>
 
             <!-- Lineup Progress Strip -->
-            <div class="mt-auto pt-3.5 border-t border-white/10 space-y-2">
+            <div class="pt-3.5 border-t border-white/10 space-y-2 shrink-0">
                 <div class="flex items-center justify-between text-xs">
                     <span class="fx-kicker">Lineup Progress</span>
                     <span class="fx-tabular font-bold {{ $effectiveTotalRounds > 0 && $assignedRoundsCount >= $effectiveTotalRounds ? 'text-safe' : 'text-slate-300' }}">
@@ -910,35 +1309,87 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                 </button>
             </div>
 
-            <!-- Featured Match Length Control (Rounds / Player) -->
+            <!-- Game Mode Selector -->
+            <div class="space-y-1.5">
+                <div class="grid grid-cols-3 gap-1.5 bg-canvas p-1 rounded-lg border border-white/12">
+                    @foreach([
+                        'classic' => 'Classic',
+                        'blind' => 'Blind',
+                        'team' => 'Team',
+                    ] as $modeKey => $modeLabel)
+                        <button type="button"
+                                wire:click="setGameMode('{{ $modeKey }}')"
+                                class="py-1.5 px-2 rounded-md text-xs fx-tabular font-bold uppercase tracking-wider transition cursor-pointer {{ $gameMode === $modeKey ? 'bg-signal text-canvas' : 'text-slate-300 hover:text-white hover:bg-surface-elev' }}">
+                            {{ $modeLabel }}
+                        </button>
+                    @endforeach
+                </div>
+                <p class="text-[11px] text-slate-400 leading-snug px-0.5">
+                    @if($gameMode === 'blind')
+                        Simultaneous blind answers · Duplicates allowed
+                    @elseif($gameMode === 'team')
+                        Huddle voting, 1-device captain, or host-run · <a href="{{ route('rules') }}" target="_blank" class="text-signal hover:underline">How it works</a>
+                    @else
+                        Sequential turns · Unique answers only
+                    @endif
+                </p>
+            </div>
+
+            <!-- Featured Match Length Control -->
             <div class="rounded-lg bg-signal/[0.07] border border-signal/40 p-3 space-y-2">
-                <div class="flex items-center justify-between gap-3">
-                    <div class="min-w-0">
-                        <p class="fx-kicker text-signal">Game Length</p>
-                        <p class="text-base font-bold text-white leading-tight mt-0.5">Rounds / Player</p>
+                @if($gameMode === 'blind')
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="fx-kicker text-signal">Game Length</p>
+                            <p class="text-base font-bold text-white leading-tight mt-0.5">Total Rounds</p>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button"
+                                    wire:click="adjustSetting('totalRoundsSetting', -1)"
+                                    class="fx-stepper-btn"
+                                    aria-label="Decrease Total Rounds">&minus;</button>
+                            <input type="number"
+                                   wire:model.live="totalRoundsSetting"
+                                   class="fx-no-spin bg-transparent border-0 p-0 fx-tabular text-2xl font-extrabold text-white text-center focus:ring-0 focus:outline-none w-10">
+                            <button type="button"
+                                    wire:click="adjustSetting('totalRoundsSetting', 1)"
+                                    class="fx-stepper-btn"
+                                    aria-label="Increase Total Rounds">+</button>
+                        </div>
                     </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        <button type="button"
-                                wire:click="adjustSetting('roundsPerPlayer', -1)"
-                                class="fx-stepper-btn"
-                                aria-label="Decrease Rounds per Player">&minus;</button>
-                        <input type="number"
-                               wire:model.live="roundsPerPlayer"
-                               class="fx-no-spin bg-transparent border-0 p-0 fx-tabular text-2xl font-extrabold text-white text-center focus:ring-0 focus:outline-none w-10">
-                        <button type="button"
-                                wire:click="adjustSetting('roundsPerPlayer', 1)"
-                                class="fx-stepper-btn"
-                                aria-label="Increase Rounds per Player">+</button>
+                    <div class="pt-1.5 border-t border-signal/20 flex items-center justify-between text-xs sm:text-sm">
+                        <span class="fx-tabular text-slate-300">All players answer each round</span>
+                        <span class="fx-tabular font-bold text-signal">{{ $effectiveTotalRounds }} {{ \Illuminate\Support\Str::plural('Round', $effectiveTotalRounds) }}</span>
                     </div>
-                </div>
-                <div class="pt-1.5 border-t border-signal/20 flex items-center justify-between text-xs sm:text-sm">
-                    <span class="fx-tabular text-slate-300">
-                        {{ $activePlayers->count() }} {{ \Illuminate\Support\Str::plural('player', $activePlayers->count()) }} &times; {{ $roundsPerPlayer }}
-                    </span>
-                    <span class="fx-tabular font-bold text-signal">
-                        {{ $effectiveTotalRounds }} {{ \Illuminate\Support\Str::plural('Total Round', $effectiveTotalRounds) }}
-                    </span>
-                </div>
+                @else
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="fx-kicker text-signal">Game Length</p>
+                            <p class="text-base font-bold text-white leading-tight mt-0.5">Rounds / {{ $gameMode === 'team' ? 'Team' : 'Player' }}</p>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button"
+                                    wire:click="adjustSetting('roundsPerPlayer', -1)"
+                                    class="fx-stepper-btn"
+                                    aria-label="Decrease Rounds per {{ $gameMode === 'team' ? 'Team' : 'Player' }}">&minus;</button>
+                            <input type="number"
+                                   wire:model.live="roundsPerPlayer"
+                                   class="fx-no-spin bg-transparent border-0 p-0 fx-tabular text-2xl font-extrabold text-white text-center focus:ring-0 focus:outline-none w-10">
+                            <button type="button"
+                                    wire:click="adjustSetting('roundsPerPlayer', 1)"
+                                    class="fx-stepper-btn"
+                                    aria-label="Increase Rounds per {{ $gameMode === 'team' ? 'Team' : 'Player' }}">+</button>
+                        </div>
+                    </div>
+                    <div class="pt-1.5 border-t border-signal/20 flex items-center justify-between text-xs sm:text-sm">
+                        <span class="fx-tabular text-slate-300">
+                            {{ $activePlayers->count() }} {{ \Illuminate\Support\Str::plural($gameMode === 'team' ? 'team' : 'player', $activePlayers->count()) }} &times; {{ $roundsPerPlayer }}
+                        </span>
+                        <span class="fx-tabular font-bold text-signal">
+                            {{ $effectiveTotalRounds }} {{ \Illuminate\Support\Str::plural('Total Round', $effectiveTotalRounds) }}
+                        </span>
+                    </div>
+                @endif
             </div>
 
             <!-- Top Answers + Live Friction Split -->
@@ -970,7 +1421,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                     ['prop' => 'frictionPenalty', 'label' => 'Friction Penalty', 'color' => 'text-friction', 'step' => 1],
                     ['prop' => 'notOnListPenalty', 'label' => 'Off-List Penalty', 'color' => 'text-friction', 'step' => 1],
                     ['prop' => 'doubleMultiplier', 'label' => 'Double Mult', 'color' => 'text-gold', 'step' => 1],
-                    ['prop' => 'doublesPerPlayer', 'label' => 'Doubles / Player', 'color' => 'text-gold', 'step' => 1],
+                    ['prop' => 'doublesPerPlayer', 'label' => $gameMode === 'team' ? 'Doubles / Team' : 'Doubles / Player', 'color' => 'text-gold', 'step' => 1],
                 ];
             @endphp
 
@@ -996,49 +1447,68 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
             </div>
 
             <!-- Customizable Turn Timers -->
-            <div class="pt-2.5 border-t border-white/10 space-y-2">
-                <div>
-                    <span class="fx-kicker block">Turn Timers</span>
-                    <span class="fx-tabular text-xs text-slate-300 mt-0.5 block">0 = Off · Timeout {{ $notOnListPenalty }} pts</span>
+            <div class="pt-2 border-t border-white/10 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="fx-kicker">{{ $gameMode === 'blind' ? 'Round Timer' : 'Turn Timers' }}</span>
+                    <span class="fx-tabular text-[11px] text-slate-400">0 = Off · Timeout {{ $notOnListPenalty }}</span>
                 </div>
-                <div class="grid grid-cols-2 gap-2">
-                    <div class="fx-subcard p-2.5 flex flex-col gap-1.5">
-                        <span class="text-xs font-semibold text-slate-300">First Player</span>
-                        <div class="flex items-center justify-between gap-1.5">
+                @if($gameMode === 'blind')
+                    <div class="fx-subcard p-2.5 flex items-center justify-between gap-3">
+                        <span class="text-xs font-semibold text-slate-300">All Players</span>
+                        <div class="flex items-center gap-1.5">
                             <button type="button"
                                     wire:click="adjustSetting('thinkingTime', -5)"
                                     class="fx-stepper-btn shrink-0"
-                                    aria-label="Decrease First Player Timer">&minus;</button>
-                            <span class="fx-tabular text-lg font-extrabold text-center {{ $thinkingTime > 0 ? 'text-gold' : 'text-slate-400' }} flex-1">
+                                    aria-label="Decrease Round Timer">&minus;</button>
+                            <span class="fx-tabular text-lg font-extrabold text-center {{ $thinkingTime > 0 ? 'text-gold' : 'text-slate-400' }} w-12">
                                 {{ $thinkingTime > 0 ? $thinkingTime . 's' : 'Off' }}
                             </span>
                             <button type="button"
                                     wire:click="adjustSetting('thinkingTime', 5)"
                                     class="fx-stepper-btn shrink-0"
-                                    aria-label="Increase First Player Timer">+</button>
+                                    aria-label="Increase Round Timer">+</button>
                         </div>
                     </div>
-                    <div class="fx-subcard p-2.5 flex flex-col gap-1.5">
-                        <span class="text-xs font-semibold text-slate-300">Next Players</span>
-                        <div class="flex items-center justify-between gap-1.5">
-                            <button type="button"
-                                    wire:click="adjustSetting('turnTime', -5)"
-                                    class="fx-stepper-btn shrink-0"
-                                    aria-label="Decrease Next Players Timer">&minus;</button>
-                            <span class="fx-tabular text-lg font-extrabold text-center {{ $turnTime > 0 ? 'text-signal' : 'text-slate-400' }} flex-1">
-                                {{ $turnTime > 0 ? $turnTime . 's' : 'Off' }}
-                            </span>
-                            <button type="button"
-                                    wire:click="adjustSetting('turnTime', 5)"
-                                    class="fx-stepper-btn shrink-0"
-                                    aria-label="Increase Next Players Timer">+</button>
+                @else
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="fx-subcard p-2.5 flex flex-col gap-1.5">
+                            <span class="text-xs font-semibold text-slate-300">First {{ $gameMode === 'team' ? 'Team' : 'Player' }}</span>
+                            <div class="flex items-center justify-between gap-1.5">
+                                <button type="button"
+                                        wire:click="adjustSetting('thinkingTime', -5)"
+                                        class="fx-stepper-btn shrink-0"
+                                        aria-label="Decrease First Timer">&minus;</button>
+                                <span class="fx-tabular text-lg font-extrabold text-center {{ $thinkingTime > 0 ? 'text-gold' : 'text-slate-400' }} flex-1">
+                                    {{ $thinkingTime > 0 ? $thinkingTime . 's' : 'Off' }}
+                                </span>
+                                <button type="button"
+                                        wire:click="adjustSetting('thinkingTime', 5)"
+                                        class="fx-stepper-btn shrink-0"
+                                        aria-label="Increase First Timer">+</button>
+                            </div>
+                        </div>
+                        <div class="fx-subcard p-2.5 flex flex-col gap-1.5">
+                            <span class="text-xs font-semibold text-slate-300">Next {{ $gameMode === 'team' ? 'Teams' : 'Players' }}</span>
+                            <div class="flex items-center justify-between gap-1.5">
+                                <button type="button"
+                                        wire:click="adjustSetting('turnTime', -5)"
+                                        class="fx-stepper-btn shrink-0"
+                                        aria-label="Decrease Next Timer">&minus;</button>
+                                <span class="fx-tabular text-lg font-extrabold text-center {{ $turnTime > 0 ? 'text-signal' : 'text-slate-400' }} flex-1">
+                                    {{ $turnTime > 0 ? $turnTime . 's' : 'Off' }}
+                                </span>
+                                <button type="button"
+                                        wire:click="adjustSetting('turnTime', 5)"
+                                        class="fx-stepper-btn shrink-0"
+                                        aria-label="Increase Next Timer">+</button>
+                            </div>
                         </div>
                     </div>
-                </div>
+                @endif
             </div>
 
             <!-- Docked Match Readiness Checklist -->
-            <div class="mt-auto pt-2.5 border-t border-white/10 space-y-1.5">
+            <div class="mt-auto pt-2 border-t border-white/10 space-y-1.5">
                 <p class="fx-kicker">Launch Checklist</p>
                 <div class="space-y-1.5 text-xs">
                     <div class="flex items-center justify-between gap-2 fx-subcard px-3 py-1.5">
@@ -1046,7 +1516,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
                             <span class="w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold {{ $activePlayers->count() > 0 ? 'bg-safe/20 text-safe' : 'bg-surface border border-white/15 text-slate-500' }}">
                                 {{ $activePlayers->count() > 0 ? '✓' : '1' }}
                             </span>
-                            Players in lobby
+                            {{ $gameMode === 'team' ? 'Teams configured' : 'Players in lobby' }}
                         </span>
                         <span class="fx-tabular font-bold {{ $activePlayers->count() > 0 ? 'text-safe' : 'text-slate-500' }}">{{ $activePlayers->count() }}</span>
                     </div>

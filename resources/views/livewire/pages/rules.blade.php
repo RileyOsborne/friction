@@ -32,7 +32,7 @@ new #[Layout('components.layouts.app')] #[Title('Rules')] class extends Componen
     <section class="fx-card p-5 sm:p-6">
         <p class="fx-kicker mb-1.5">Objective</p>
         <p class="text-sm sm:text-base text-slate-200 leading-relaxed">
-            Players take turns naming items from a <strong class="text-white">Top 10</strong> list. The twist: you want to name items
+            Players take turns naming <strong class="text-white">one unique item</strong> from a <strong class="text-white">Top 10</strong> list (no repeats in Classic or Team mode). The twist: you want to name items
             <strong class="text-safe">closer to #10</strong> than #1, because deeper ranks earn more points — but overshoot into #11–15 and you hit <strong class="text-friction">Friction</strong>.
         </p>
     </section>
@@ -41,6 +41,66 @@ new #[Layout('components.layouts.app')] #[Title('Rules')] class extends Componen
     <section class="fx-card p-5 sm:p-6">
         <p class="fx-kicker mb-4">Scoring Breakdown</p>
         <x-rules-display />
+    </section>
+
+    <!-- Game Modes & Ways to Play -->
+    <section class="fx-card p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <p class="fx-kicker mb-1">Host &amp; Player Guide</p>
+                <h2 class="fx-display text-xl text-white">Game Modes &amp; Ways to Play</h2>
+            </div>
+            <span class="fx-badge bg-gold/10 text-gold border border-gold/35">2× Always Locks During Intro</span>
+        </div>
+
+        <div class="grid md:grid-cols-3 gap-4 text-sm">
+            <div class="fx-subcard p-4 space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                    <p class="font-bold text-white">Classic</p>
+                    <span class="fx-tabular text-[10px] font-bold uppercase text-slate-400">2–6 Players</span>
+                </div>
+                <p class="text-slate-300 leading-relaxed">Sequential turns with <strong class="text-white">unique answers only</strong> — no repeats per round. Works with player devices or fully GM-entered.</p>
+            </div>
+            <div class="fx-subcard p-4 space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                    <p class="font-bold text-gold">Blind</p>
+                    <span class="fx-tabular text-[10px] font-bold uppercase text-gold/80">Large Groups</span>
+                </div>
+                <p class="text-slate-300 leading-relaxed">Everyone answers <strong class="text-white">simultaneously</strong> on one shared timer. Answers stay hidden until reveal and <strong class="text-white">duplicates are allowed</strong>.</p>
+            </div>
+            <div class="fx-subcard p-4 space-y-1.5 border-signal/30">
+                <div class="flex items-center justify-between gap-2">
+                    <p class="font-bold text-signal">Team Mode</p>
+                    <span class="fx-tabular text-[10px] font-bold uppercase text-signal/80">Adaptive</span>
+                </div>
+                <p class="text-slate-300 leading-relaxed">TV &amp; GM boards show <strong class="text-white">Team Names only</strong>. Automatically adapts to how many devices each team joins with (see below).</p>
+            </div>
+        </div>
+
+        <!-- Three Team Mode Setups -->
+        <div class="pt-4 border-t border-white/10 space-y-3">
+            <p class="fx-kicker text-signal">3 Ways to Run Team Mode</p>
+            <div class="grid md:grid-cols-3 gap-3.5 text-sm">
+                <div class="bg-canvas/70 border border-white/10 rounded-lg p-3.5 space-y-1">
+                    <p class="font-bold text-white">Team Huddle <span class="text-xs font-normal text-slate-400">· Every player has a device</span></p>
+                    <p class="text-xs text-slate-300 leading-relaxed">
+                        Every teammate joins on their own browser. Privately signal <strong class="text-white">Round Confidence</strong> &amp; vote <strong class="text-gold">2×</strong> during Intro, then pitch answers with <strong class="text-white">Answer Confidence</strong> and vote — strict majority locks the team's pick.
+                    </p>
+                </div>
+                <div class="bg-canvas/70 border border-white/10 rounded-lg p-3.5 space-y-1">
+                    <p class="font-bold text-white">Team Captain <span class="text-xs font-normal text-slate-400">· 1 device per team</span></p>
+                    <p class="text-xs text-slate-300 leading-relaxed">
+                        One teammate joins on a device for the group (even if the GM pre-added everyone to shuffle teams). With 1 device connected, majority is <strong class="text-white">1/1</strong> — discuss out loud, type the pick, and lock immediately.
+                    </p>
+                </div>
+                <div class="bg-canvas/70 border border-white/10 rounded-lg p-3.5 space-y-1">
+                    <p class="font-bold text-white">Host-Run Teams <span class="text-xs font-normal text-slate-400">· No devices needed</span></p>
+                    <p class="text-xs text-slate-300 leading-relaxed">
+                        Create teams (and optionally add players to randomize) in Setup with zero devices joined. The GM arms <strong class="text-gold">2×</strong> on the Intro screen and types each team's spoken answer directly.
+                    </p>
+                </div>
+            </div>
+        </div>
     </section>
 
     <!-- Example Round -->

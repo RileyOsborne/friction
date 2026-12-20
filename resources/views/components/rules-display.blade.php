@@ -10,6 +10,8 @@
     $doubleMultiplier = $game?->double_multiplier ?? 2;
     $doublesPerPlayer = $game?->doubles_per_player ?? 1;
     $maxAnswersPerCategory = $game?->max_answers_per_category ?? 15;
+    $isBlind = $game?->isBlindMode() ?? false;
+    $isTeam = $game?->isTeamMode() ?? false;
 @endphp
 
 <div class="grid md:grid-cols-3 {{ $presentation ? 'gap-[1.25rem]' : 'gap-4' }}">
@@ -20,7 +22,14 @@
                 <span class="fx-tabular font-bold text-safe {{ $presentation ? 'text-[1.1rem]' : 'text-sm' }}">+1 to +{{ $topAnswersCount }}</span>
             </div>
             <p class="{{ $presentation ? 'text-[1.15rem] leading-relaxed' : 'text-sm leading-relaxed' }} text-slate-300">
-                Rank <strong class="text-white whitespace-nowrap">#1 = +1 pt</strong>, <strong class="text-white whitespace-nowrap">#5 = +5 pts</strong>, all the way to <strong class="text-safe whitespace-nowrap">#{{ $topAnswersCount }} = +{{ $topAnswersCount }} pts</strong>.
+                Rank <strong class="text-white whitespace-nowrap">#1 = +1 pt</strong>, <strong class="text-white whitespace-nowrap">#5 = +5 pts</strong>, up to <strong class="text-safe whitespace-nowrap">#{{ $topAnswersCount }} = +{{ $topAnswersCount }} pts</strong>.
+                @if($isBlind)
+                    <strong class="text-white">Blind answers</strong> — duplicates allowed.
+                @elseif($isTeam)
+                    <strong class="text-white">Unique picks</strong> — majority vote locks your team's answer.
+                @else
+                    <strong class="text-white">One unique answer</strong> per player each round.
+                @endif
             </p>
         </div>
     </div>
@@ -45,7 +54,7 @@
                 <span class="fx-tabular font-bold text-gold {{ $presentation ? 'text-[1.1rem]' : 'text-sm' }}">{{ $doublesPerPlayer }}× / Game</span>
             </div>
             <p class="{{ $presentation ? 'text-[1.15rem] leading-relaxed' : 'text-sm leading-relaxed' }} text-slate-300">
-                Use your <strong class="text-gold">{{ $doubleMultiplier }}× multiplier</strong> on <strong class="text-white">{{ $doublesPerPlayer === 1 ? 'one answer' : $doublesPerPlayer . ' answers' }}</strong> per game — doubles points or penalties.
+                Lock in during <strong class="text-white">Category Intro</strong> before answering starts ({{ $doublesPerPlayer === 1 ? 'once' : $doublesPerPlayer . '×' }} per game) — doubles points or penalties.
             </p>
         </div>
     </div>

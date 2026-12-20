@@ -14,6 +14,13 @@
                     {{ $game->name }}
                 </span>
             </div>
+            @if($game->join_code)
+                <div id="persistent-join-pill" class="fx-card px-[1rem] py-[0.42rem] flex items-center gap-[0.8rem] border-white/15">
+                    <span class="fx-tabular text-[0.9rem] text-slate-300 font-medium">{{ preg_replace('#^https?://#', '', $joinUrl) }}</span>
+                    <span class="w-px h-[1.1rem] bg-white/15"></span>
+                    <span class="fx-tabular text-[1.05rem] font-extrabold tracking-[0.16em] text-signal">{{ $game->join_code }}</span>
+                </div>
+            @endif
         </header>
 
         <!-- Main Viewport Stage (scales cleanly from 768p -> 1080p -> 2K -> 4K) -->
@@ -49,6 +56,13 @@
                     <p class="text-[1.45rem] text-slate-200 leading-relaxed text-center">
                         Name items from a <strong class="text-white">Top {{ $game->top_answers_count }}</strong> list.
                         Aim <strong class="text-safe">closer to #{{ $game->top_answers_count }}</strong> than #1 — higher positions earn more points, while #{{ $game->top_answers_count + 1 }}–#{{ $game->max_answers_per_category }} trigger <strong class="text-friction">Friction</strong>.
+                        @if($game->isBlindMode())
+                            <span class="text-gold font-semibold">Blind Mode: everyone answers at once — duplicates allowed!</span>
+                        @elseif($game->isTeamMode())
+                            <span class="text-signal font-semibold">Team Mode: huddle on your devices — majority vote locks your unique pick!</span>
+                        @else
+                            <span class="text-slate-300">Each player must give a unique answer.</span>
+                        @endif
                     </p>
                 </div>
 
@@ -96,6 +110,9 @@
                     <span id="category-attribution" class="inline-flex items-center px-[1.2rem] py-[0.4rem] rounded-[0.45rem] bg-surface border border-white/15 fx-tabular text-[1.15rem] font-bold uppercase tracking-[0.12em] text-signal"></span>
                 </div>
                 <p id="category-description" class="hidden text-[1.75rem] text-slate-300 max-w-[68rem] mx-auto leading-relaxed"></p>
+                <p id="intro-double-hint" class="mt-[2.2rem] fx-tabular text-[1.05rem] font-bold uppercase tracking-[0.18em] text-gold/85">
+                    Lock in {{ $game->double_multiplier }}× Double on your device before answering begins
+                </p>
             </div>
 
             <!-- Collecting Slide -->
@@ -181,6 +198,16 @@
                     </div>
                     <div id="reveal-friction" class="grid grid-cols-5 gap-[0.95rem]"></div>
                 </div>
+
+                <!-- Off-List Answers Strip (shown once all slots are revealed so Blind/missed answers are visible) -->
+                <div id="reveal-offlist-wrap" class="hidden space-y-[0.55rem]">
+                    <div class="flex items-center gap-[1rem]">
+                        <div class="h-px flex-1 bg-white/10"></div>
+                        <span class="fx-kicker !text-[0.78rem] text-slate-400">Off List · {{ $game->not_on_list_penalty }} Pts</span>
+                        <div class="h-px flex-1 bg-white/10"></div>
+                    </div>
+                    <div id="reveal-offlist" class="flex flex-wrap justify-center gap-[0.75rem]"></div>
+                </div>
             </div>
 
             <!-- Scores Slide -->
@@ -207,7 +234,7 @@
                     <h1 class="leading-none mb-[0.4rem]">
                         <x-brand-logo size="text-[6.2rem]" />
                     </h1>
-                    <p class="fx-tabular text-[1.15rem] text-slate-400 uppercase tracking-[0.28em]">Join on your phone to play</p>
+                    <p class="fx-tabular text-[1.15rem] text-slate-400 uppercase tracking-[0.28em]">Join on your device to play</p>
                 </div>
 
                 <div class="grid grid-cols-12 gap-[1.8rem] items-stretch">
@@ -240,19 +267,26 @@
                         </div>
                     </div>
 
-                    <!-- Players Roster Card -->
+                    <!-- Players / Teams Roster Card -->
                     <div class="col-span-6 fx-card p-[2.2rem] flex flex-col min-h-0">
                         @php
+                            $lobbyIsTeamMode = $game->isTeamMode();
                             $lobbyActivePlayers = $game->players->filter(fn($p) => $p->isActive());
-                            $lobbyConnectedCount = $lobbyActivePlayers->filter(fn($p) => $p->isConnected())->count();
+                            $lobbyConnectedCount = $lobbyIsTeamMode
+                                ? $lobbyActivePlayers->sum(fn($p) => $p->activeTeamMembers()->count())
+                                : $lobbyActivePlayers->filter(fn($p) => $p->isConnected())->count();
                         @endphp
                         <div class="flex items-center justify-between pb-[1.1rem] mb-[1.1rem] border-b border-white/10">
                             <div>
                                 <p class="fx-kicker !text-[0.78rem]">Lobby Roster</p>
-                                <h2 class="fx-display text-[2.4rem] text-white leading-none mt-[0.2rem]">Players</h2>
+                                <h2 id="lobby-roster-heading" class="fx-display text-[2.4rem] text-white leading-none mt-[0.2rem]">{{ $lobbyIsTeamMode ? 'Teams' : 'Players' }}</h2>
                             </div>
                             <span class="fx-tabular text-[1.5rem] font-bold text-signal" id="lobby-player-count">
-                                {{ $lobbyConnectedCount }}/{{ $lobbyActivePlayers->count() }}
+                                @if($lobbyIsTeamMode)
+                                    {{ $lobbyActivePlayers->count() }} {{ \Illuminate\Support\Str::plural('Team', $lobbyActivePlayers->count()) }} · {{ $lobbyConnectedCount }}
+                                @else
+                                    {{ $lobbyConnectedCount }}/{{ $lobbyActivePlayers->count() }}
+                                @endif
                             </span>
                         </div>
 
@@ -261,15 +295,22 @@
                                 $activePlayers = $game->players->filter(fn($p) => $p->isActive())->sortBy('position');
                             @endphp
                             @forelse($activePlayers as $player)
+                                @php $memberCount = $lobbyIsTeamMode ? $player->activeTeamMembers()->count() : 0; @endphp
                                 <div class="fx-subcard px-[1.2rem] py-[0.95rem] flex items-center gap-[1rem]" data-player-id="{{ $player->id }}">
                                     <span class="w-[1rem] h-[1rem] rounded-full shrink-0" style="background-color: {{ $player->color }}"></span>
                                     <span class="text-[1.75rem] font-bold text-white truncate">{{ $player->name }}</span>
-                                    <span class="ml-auto fx-tabular px-[0.75rem] py-[0.3rem] rounded-[0.35rem] text-[0.8rem] font-bold uppercase tracking-wider border {{ $player->isGmCreated() ? 'bg-surface text-slate-400 border-white/10' : ($player->isConnected() ? 'bg-safe/10 text-safe border-safe/35' : 'bg-surface text-slate-500 border-white/10') }}">
-                                        {{ $player->isGmCreated() ? 'GM' : ($player->isConnected() ? 'Joined' : 'Wait') }}
-                                    </span>
+                                    @if($lobbyIsTeamMode)
+                                        <span class="ml-auto fx-tabular px-[0.75rem] py-[0.3rem] rounded-[0.35rem] text-[0.85rem] font-bold uppercase tracking-wider border {{ $memberCount > 0 ? 'bg-safe/10 text-safe border-safe/35' : 'bg-surface text-slate-500 border-white/10' }}">
+                                            {{ $memberCount }} {{ \Illuminate\Support\Str::plural('player', $memberCount) }}
+                                        </span>
+                                    @else
+                                        <span class="ml-auto fx-tabular px-[0.75rem] py-[0.3rem] rounded-[0.35rem] text-[0.8rem] font-bold uppercase tracking-wider border {{ $player->isGmCreated() ? 'bg-surface text-slate-400 border-white/10' : ($player->isConnected() ? 'bg-safe/10 text-safe border-safe/35' : 'bg-surface text-slate-500 border-white/10') }}">
+                                            {{ $player->isGmCreated() ? 'GM' : ($player->isConnected() ? 'Joined' : 'Wait') }}
+                                        </span>
+                                    @endif
                                 </div>
                             @empty
-                                <p class="text-slate-500 text-center py-[3rem] text-[1.4rem]">Waiting for players to join...</p>
+                                <p class="text-slate-500 text-center py-[3rem] text-[1.4rem]">Waiting for {{ $lobbyIsTeamMode ? 'teams' : 'players' }} to join...</p>
                             @endforelse
                         </div>
                     </div>
@@ -310,7 +351,10 @@
 
         $initialState = [
             'gameId' => $game->id,
+            'gameMode' => $game->mode ?? 'classic',
+            'allowDuplicates' => $game->allowsDuplicates(),
             'showRules' => (bool) $game->show_rules,
+            'showJoinOverlay' => (bool) $game->show_join_overlay,
             'currentRound' => $game->current_round,
             'totalRounds' => (int) $game->total_rounds,
             'roundStatus' => $currentRound?->status,
@@ -341,9 +385,20 @@
                 'playerId' => $pa->player_id,
                 'playerName' => $pa->player->name,
                 'playerColor' => $pa->player->color,
-                'answerText' => $pa->input_text,
+                'answerText' => ($game->isBlindMode() && $currentRound->status === 'collecting') ? null : $pa->input_text,
+                'hidden' => ($game->isBlindMode() && $currentRound->status === 'collecting'),
                 'submitted' => true,
             ])->values()->toArray(),
+            'offListAnswers' => $currentRound?->playerAnswers
+                ->filter(fn($pa) => $pa->answer_id === null && !($game->isBlindMode() && $currentRound->status === 'collecting'))
+                ->map(fn($pa) => [
+                    'playerId' => $pa->player_id,
+                    'playerName' => $pa->player->name,
+                    'playerColor' => $pa->player->color,
+                    'answerText' => $pa->input_text ?: 'No Answer',
+                    'doubled' => (bool) $pa->was_doubled,
+                    'points' => (int) $pa->points_awarded,
+                ])->values()->toArray() ?? [],
             'turnOrder' => [],
             'timerRunning' => (bool) $game->timer_running,
             'timerStartedAt' => $game->timer_started_at?->timestamp,
@@ -375,6 +430,7 @@
                     'is_connected' => $p->isConnected(),
                     'is_gm_created' => $p->isGmCreated(),
                     'is_gm_controlled' => $p->isGmControlled(),
+                    'member_count' => $game->isTeamMode() ? $p->activeTeamMembers()->count() : 0,
                 ])->values()->toArray(),
             'config' => [
                 'topAnswersCount' => $game->top_answers_count,
@@ -433,6 +489,10 @@
             hideAllSlides();
             if (slides[name]) {
                 slides[name].classList.remove('hidden');
+            }
+            var joinPill = document.getElementById('persistent-join-pill');
+            if (joinPill) {
+                joinPill.classList.toggle('hidden', name === 'lobby' || name === 'rules');
             }
             currentSlideName = name;
         }
@@ -496,6 +556,56 @@
                 return;
             }
 
+            if (state.gameMode === 'blind') {
+                if (state.timerMode === 'countdown' && state.timerRunning && state.timerStartedAt) {
+                    countdownEl.classList.remove('hidden');
+                    currentTimerMode = 'countdown';
+
+                    var kickerEl = document.getElementById('countdown-kicker');
+                    var actionEl = document.getElementById('countdown-action-text');
+                    var nameEl = document.getElementById('countdown-player-name');
+                    var displayEl = document.getElementById('countdown-display');
+
+                    if (kickerEl) kickerEl.textContent = 'Blind Round · Duplicates Allowed';
+                    if (nameEl) {
+                        nameEl.textContent = 'All Players';
+                        nameEl.style.color = '#38BDF8';
+                    }
+                    if (actionEl) actionEl.textContent = 'answering simultaneously';
+
+                    var duration = state.turnDuration || state.thinkingTime || 45;
+                    var timerEndTime = state.timerStartedAt + duration;
+
+                    function updateBlindCountdown() {
+                        var nowSec = Math.floor(Date.now() / 1000);
+                        var left = Math.max(0, timerEndTime - nowSec);
+                        if (displayEl) {
+                            displayEl.textContent = left;
+                            displayEl.classList.toggle('text-friction', left <= 5);
+                            displayEl.classList.toggle('text-gold', left > 5);
+                        }
+                        if (left <= 0) {
+                            clearInterval(timerInterval);
+                            timerInterval = null;
+                        }
+                    }
+
+                    updateBlindCountdown();
+                    timerInterval = setInterval(updateBlindCountdown, 500);
+                } else {
+                    countupEl.classList.remove('hidden');
+                    currentTimerMode = 'none';
+                    var nameEl = document.getElementById('countup-player-name');
+                    var displayEl = document.getElementById('countup-display');
+                    if (nameEl) {
+                        nameEl.textContent = 'All Players';
+                        nameEl.style.color = '#38BDF8';
+                    }
+                    if (displayEl) displayEl.textContent = 'Blind · Untimed';
+                }
+                return;
+            }
+
             if (state.timerMode === 'countdown' && state.timerRunning && state.timerStartedAt) {
                 countdownEl.classList.remove('hidden');
                 currentTimerMode = 'countdown';
@@ -552,9 +662,12 @@
             }
         }
 
-        function renderCollectedAnswers(collectedAnswers, allPlayers, turnOrder, currentTurnPlayerId) {
+        function renderCollectedAnswers(collectedAnswers, allPlayers, turnOrder, currentTurnPlayerId, gameMode) {
             var container = document.getElementById('collected-answers');
             if (!container) return;
+
+            var isBlind = gameMode === 'blind';
+            var isTeam = gameMode === 'team';
 
             var answerMap = {};
             collectedAnswers.forEach(function(ca) { answerMap[ca.playerId] = ca; });
@@ -573,10 +686,22 @@
 
             container.innerHTML = orderedPlayers.map(function(player, index) {
                 var collected = answerMap[player.id];
-                var isCurrent = player.id === currentTurnPlayerId;
+                var isCurrent = !isBlind && player.id === currentTurnPlayerId;
                 var contrastColor = getContrastColor(player.color);
+                var footerLabel = isBlind ? 'Blind Entry' : ((isTeam ? 'Team #' : 'Turn #') + (index + 1));
 
                 if (collected) {
+                    if (collected.hidden) {
+                        return '<div class="w-[20.5rem] min-h-[10.5rem] fx-card p-[1.25rem] flex flex-col justify-between gap-[0.8rem] border-safe/50 bg-safe/[0.06]">' +
+                            '<div class="flex items-center justify-between">' +
+                                '<span class="px-[0.65rem] py-[0.2rem] rounded-[0.35rem] text-[0.9rem] font-extrabold uppercase tracking-wide" style="background-color:' + player.color + ';color:' + contrastColor + '">' + player.name + '</span>' +
+                                '<span class="fx-tabular text-[0.8rem] font-bold text-safe">✓ LOCKED</span>' +
+                            '</div>' +
+                            '<div class="text-[1.45rem] font-extrabold text-safe tracking-wider uppercase">Hidden Until Reveal</div>' +
+                            '<div class="fx-tabular text-[0.75rem] text-slate-400">' + footerLabel + '</div>' +
+                        '</div>';
+                    }
+
                     var isTimedOut = collected.answerText === 'Timed Out';
                     var cardClasses = isTimedOut
                         ? 'border-friction/55 bg-[#2a1219]'
@@ -591,17 +716,19 @@
                             badgeHtml +
                         '</div>' +
                         '<div class="text-[1.7rem] font-extrabold ' + textClass + ' leading-tight break-words">' + collected.answerText + '</div>' +
-                        '<div class="fx-tabular text-[0.75rem] text-slate-400">Turn #' + (index + 1) + '</div>' +
+                        '<div class="fx-tabular text-[0.75rem] text-slate-400">' + footerLabel + '</div>' +
                     '</div>';
                 } else {
-                    var borderClass = isCurrent ? 'border-signal bg-signal/[0.07]' : 'border-white/14';
+                    var borderClass = (isCurrent || isBlind) ? 'border-signal bg-signal/[0.07]' : 'border-white/14';
+                    var statusText = isBlind ? 'ANSWERING' : (isCurrent ? 'UP NOW' : 'WAIT');
+                    var bodyText = (isCurrent || isBlind) ? 'Thinking...' : 'Waiting...';
                     return '<div class="w-[20.5rem] min-h-[10.5rem] fx-card p-[1.25rem] flex flex-col justify-between gap-[0.8rem] ' + borderClass + '">' +
                         '<div class="flex items-center justify-between">' +
                             '<span class="px-[0.65rem] py-[0.2rem] rounded-[0.35rem] text-[0.9rem] font-extrabold uppercase tracking-wide" style="background-color:' + player.color + ';color:' + contrastColor + '">' + player.name + '</span>' +
-                            '<span class="fx-tabular text-[0.8rem] font-bold ' + (isCurrent ? 'text-signal' : 'text-slate-400') + '">' + (isCurrent ? 'UP NOW' : 'WAIT') + '</span>' +
+                            '<span class="fx-tabular text-[0.8rem] font-bold ' + ((isCurrent || isBlind) ? 'text-signal' : 'text-slate-400') + '">' + statusText + '</span>' +
                         '</div>' +
-                        '<div class="text-[1.4rem] font-semibold ' + (isCurrent ? 'text-slate-300' : 'text-slate-400') + '">' + (isCurrent ? 'Thinking...' : 'Waiting...') + '</div>' +
-                        '<div class="fx-tabular text-[0.75rem] text-slate-500">Turn #' + (index + 1) + '</div>' +
+                        '<div class="text-[1.4rem] font-semibold ' + ((isCurrent || isBlind) ? 'text-slate-300' : 'text-slate-400') + '">' + bodyText + '</div>' +
+                        '<div class="fx-tabular text-[0.75rem] text-slate-500">' + footerLabel + '</div>' +
                     '</div>';
                 }
             }).join('');
@@ -747,6 +874,29 @@
             } else {
                 frictionZone.classList.add('hidden');
             }
+
+            // Show Off-List answers once all list slots are revealed (crucial for Blind Mode!)
+            var offListWrap = document.getElementById('reveal-offlist-wrap');
+            var offListEl = document.getElementById('reveal-offlist');
+            var offList = (state && Array.isArray(state.offListAnswers)) ? state.offListAnswers : [];
+            var allSlotsRevealed = currentSlide >= (hasFriction ? maxSlot : topCount);
+            if (offListWrap && offListEl) {
+                if (allSlotsRevealed && offList.length > 0) {
+                    offListWrap.classList.remove('hidden');
+                    offListEl.innerHTML = offList.map(function(item) {
+                        var contrast = getContrastColor(item.playerColor);
+                        return '<div class="fx-subcard px-[1rem] py-[0.55rem] flex items-center gap-[0.75rem] border-white/15">' +
+                            '<span class="px-[0.55rem] py-[0.15rem] rounded-[0.3rem] text-[0.8rem] font-extrabold uppercase tracking-wide" style="background-color:' + item.playerColor + ';color:' + contrast + '">' +
+                                item.playerName + (item.doubled ? ' · ' + doubleMultiplier + '×' : '') +
+                            '</span>' +
+                            '<span class="text-[1.05rem] font-semibold text-slate-200">&ldquo;' + item.answerText + '&rdquo;</span>' +
+                            '<span class="fx-tabular text-[0.95rem] font-extrabold text-friction">' + item.points + '</span>' +
+                        '</div>';
+                    }).join('');
+                } else {
+                    offListWrap.classList.add('hidden');
+                }
+            }
         }
 
         function renderScores(playerList, title) {
@@ -787,10 +937,37 @@
             }).join('');
         }
 
-        function renderLobbyPlayers(playerList) {
+        function renderLobbyPlayers(playerList, gameMode) {
             var container = document.getElementById('lobby-players');
             var countEl = document.getElementById('lobby-player-count');
+            var headingEl = document.getElementById('lobby-roster-heading');
             if (!container) return;
+
+            var isTeam = gameMode === 'team';
+            if (headingEl) {
+                headingEl.textContent = isTeam ? 'Teams' : 'Players';
+            }
+
+            if (isTeam) {
+                var totalMembers = playerList.reduce(function(sum, p) { return sum + (p.member_count || 0); }, 0);
+                if (countEl) {
+                    countEl.textContent = playerList.length + (playerList.length === 1 ? ' Team · ' : ' Teams · ') + totalMembers;
+                }
+                if (playerList.length === 0) {
+                    container.innerHTML = '<p class="text-slate-500 text-center py-[3rem] text-[1.4rem]">Waiting for teams...</p>';
+                    return;
+                }
+                container.innerHTML = playerList.map(function(p) {
+                    var cnt = p.member_count || 0;
+                    var badgeClass = cnt > 0 ? 'bg-safe/10 text-safe border-safe/35' : 'bg-surface text-slate-500 border-white/10';
+                    return '<div class="fx-subcard px-[1.2rem] py-[0.95rem] flex items-center gap-[1rem]">' +
+                        '<span class="w-[1rem] h-[1rem] rounded-full shrink-0" style="background-color:' + p.color + '"></span>' +
+                        '<span class="text-[1.75rem] font-bold text-white truncate">' + p.name + '</span>' +
+                        '<span class="ml-auto fx-tabular px-[0.75rem] py-[0.3rem] rounded-[0.35rem] text-[0.85rem] font-bold uppercase tracking-wider border ' + badgeClass + '">' + cnt + (cnt === 1 ? ' player' : ' players') + '</span>' +
+                    '</div>';
+                }).join('');
+                return;
+            }
 
             var connectedCount = playerList.filter(function(p) { return p.is_connected; }).length;
             if (countEl) {
@@ -824,7 +1001,15 @@
 
             if (state.gameStatus === 'draft' || state.gameStatus === 'ready') {
                 if (phaseLabel) phaseLabel.textContent = 'Lobby';
-                renderLobbyPlayers(state.players || []);
+                renderLobbyPlayers(state.players || [], state.gameMode);
+                showSlide('lobby');
+                scoreboardOverlay.classList.add('hidden');
+                return;
+            }
+
+            if (state.showJoinOverlay) {
+                if (phaseLabel) phaseLabel.textContent = 'Join / Reconnect';
+                renderLobbyPlayers(state.players || [], state.gameMode);
                 showSlide('lobby');
                 scoreboardOverlay.classList.add('hidden');
                 return;
@@ -908,7 +1093,7 @@
                     updateMeta('collecting-meta', 'collecting-attribution', 'collecting-description');
 
                     var turnOrderEl = document.getElementById('turn-order');
-                    if (state.turnOrder && state.turnOrder.length > 0) {
+                    if (state.gameMode !== 'blind' && state.turnOrder && state.turnOrder.length > 0) {
                         turnOrderEl.classList.remove('hidden');
                         renderTurnOrder(state.turnOrder, state.currentTurnPlayerId);
                     } else {
@@ -916,7 +1101,7 @@
                     }
 
                     updateTurnDisplay(state);
-                    renderCollectedAnswers(state.collectedAnswers || [], state.players || [], state.turnOrder, state.currentTurnPlayerId);
+                    renderCollectedAnswers(state.collectedAnswers || [], state.players || [], state.turnOrder, state.currentTurnPlayerId, state.gameMode);
                     showSlide('collecting');
                     scoreboardOverlay.classList.add('hidden');
                     break;
@@ -943,7 +1128,7 @@
         }
 
         function showGameNotFound() {
-            window.location.href = '{{ route("games.present.not-found", ["gameId" => $game->id]) }}';
+            window.location.href = '{{ route("games.present.not-found", ["code" => $game->join_code]) }}';
         }
 
         var isGameActive = initialState.gameStatus === 'playing';
@@ -1011,6 +1196,7 @@
         } else {
             handleStateUpdate({
                 gameId: initialState.gameId,
+                gameMode: initialState.gameMode,
                 gameStatus: 'draft',
                 joinCode: initialState.joinCode,
                 playerCount: initialState.playerCount,

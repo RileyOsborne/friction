@@ -3,6 +3,7 @@
 use App\Models\Game;
 use App\Models\Round;
 use App\Models\Player;
+use App\Models\RoundDouble;
 use App\Services\GameStateMachine;
 use Livewire\Attributes\On;
 use Livewire\Volt\Component;
@@ -20,6 +21,7 @@ new class extends Component {
     }
 
     #[On('echo:game.{game.id},.player.answer.submitted')]
+    #[On('echo:game.{game.id},.state.updated')]
     #[On('gm-sync-answers')]
     #[On('player-answer-updated')]
     public function syncSubmittedAnswers(): void
@@ -39,6 +41,9 @@ new class extends Component {
     public function loadPlayerState(bool $onlyMissing = false): void
     {
         $this->currentRound->load(['playerAnswers.player', 'playerAnswers.answer', 'category.answers']);
+        $introDoubleIds = RoundDouble::where('round_id', $this->currentRound->id)
+            ->pluck('player_id')
+            ->all();
 
         foreach ($this->game->players->filter(fn($p) => $p->isActive()) as $player) {
             $existing = $this->currentRound->playerAnswers->where('player_id', $player->id)->first();
@@ -52,9 +57,7 @@ new class extends Component {
                 if (!$onlyMissing || !array_key_exists($player->id, $this->playerAnswers)) {
                     $this->playerAnswers[$player->id] = '';
                 }
-                if (!$onlyMissing || !array_key_exists($player->id, $this->playerDoubles)) {
-                    $this->playerDoubles[$player->id] = false;
-                }
+                $this->playerDoubles[$player->id] = in_array($player->id, $introDoubleIds, true);
             }
         }
     }
@@ -64,11 +67,12 @@ new class extends Component {
         $answerText = trim($this->playerAnswers[$playerId] ?? '');
         if (empty($answerText)) return;
 
+        // 2x Double is strictly locked in during Intro before Answer Collection begins
         $stateMachine = new GameStateMachine($this->game);
         $stateMachine->submitPlayerAnswer(
             $playerId,
             $answerText,
-            $this->playerDoubles[$playerId] ?? false
+            null
         );
 
         $this->loadPlayerState();
@@ -161,6 +165,9 @@ new class extends Component {
             'currentPlayer' => $turnInfo['currentPlayer'],
             'timerMode' => $turnInfo['timerMode'],
             'secondsLeft' => $secondsLeft,
+            'isBlindMode' => $this->game->isBlindMode(),
+            'isTeamMode' => $this->game->isTeamMode(),
+            'allAnswered' => $turnInfo['allAnswered'],
         ];
     }
 }; ?>
@@ -186,10 +193,23 @@ new class extends Component {
         </div>
 
         <div class="flex flex-wrap items-center gap-2 shrink-0">
-            @if($currentPlayer)
+            @if($isBlindMode)
+                <span class="fx-badge bg-gold/10 text-gold border border-gold/35">
+                    @if($allAnswered)
+                        Blind · All In
+                    @elseif($secondsLeft !== null)
+                        Blind Round · {{ $secondsLeft }}s
+                    @else
+                        Blind · Simultaneous
+                    @endif
+                </span>
+            @elseif($currentPlayer)
                 <span class="fx-badge bg-gold/10 text-gold border border-gold/35">
                     Turn: {{ $currentPlayer->name }}@if($secondsLeft !== null) · {{ $secondsLeft }}s @endif
                 </span>
+            @endif
+            @if($isTeamMode)
+                <span class="fx-badge bg-signal/10 text-signal border border-signal/35">Team Mode</span>
             @endif
             <span class="fx-badge bg-surface-elev text-slate-300 border border-white/10">
                 {{ $currentRound->playerAnswers->count() }}/{{ $turnOrder->count() }} In
@@ -201,8 +221,8 @@ new class extends Component {
         @foreach($turnOrder as $player)
             @php
                 $existingAnswer = $playerAnswerMap[$player->id] ?? null;
-                $isCurrent = $currentPlayer && $player->id === $currentPlayer->id;
-                $isDisconnected = $player->isGmControlled() && !$player->isGmCreated();
+                $isCurrent = !$isBlindMode && $currentPlayer && $player->id === $currentPlayer->id;
+                $isDisconnected = !$isTeamMode && $player->isGmControlled() && !$player->isGmCreated();
             @endphp
             <div class="fx-subcard p-3 transition {{ $isCurrent ? 'border-signal/60 bg-signal/[0.06]' : ($existingAnswer ? 'border-white/15' : '') }}">
                 <div class="flex items-center justify-between gap-2 mb-2">
@@ -242,12 +262,11 @@ new class extends Component {
                                class="fx-input !py-1.5 !px-2.5 text-sm">
                     </div>
 
-                    @if($player->canUseDouble() || ($existingAnswer['was_doubled'] ?? false))
-                        <button type="button"
-                                @click="$wire.set('playerDoubles.{{ $player->id }}', !$wire.playerDoubles['{{ $player->id }}'])"
-                                class="h-8 px-2 rounded-md fx-tabular text-xs font-bold border transition cursor-pointer {{ ($playerDoubles[$player->id] ?? false) ? 'bg-gold border-gold text-canvas' : 'bg-canvas border-white/15 text-slate-400 hover:text-white' }}">
-                            2×
-                        </button>
+                    @if($playerDoubles[$player->id] ?? false)
+                        <span title="{{ $game->double_multiplier }}× Double locked in during Intro"
+                              class="h-8 px-2 rounded-md fx-tabular text-xs font-extrabold border border-gold bg-gold text-canvas inline-flex items-center shrink-0">
+                            {{ $game->double_multiplier }}×
+                        </span>
                     @endif
 
                     <button type="button"

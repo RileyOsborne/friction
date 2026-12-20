@@ -40,13 +40,20 @@ class GameStateDTO
         public int $turn_duration = 0,
         public ?string $category_source = null,
         public ?string $category_as_of = null,
-        public ?string $category_attribution = null
+        public ?string $category_attribution = null,
+        public string $game_mode = 'classic',
+        public bool $allow_duplicates = false,
+        public array $round_double_player_ids = [],
+        public array $off_list_answers = [],
+        public bool $show_join_overlay = false
     ) {}
 
     public static function fromModel(Game $game, ?Round $round, array $turnInfo): self
     {
         $revealedAnswersData = [];
         $collectedAnswers = [];
+        $offListAnswers = [];
+        $roundDoublePlayerIds = [];
         $categoryTitle = null;
         $categorySource = null;
         $categoryAsOf = null;
@@ -55,12 +62,16 @@ class GameStateDTO
         $hasFrictionAnswers = false;
         $maxAnswerPosition = 0;
 
+        $isBlindCollecting = $game->isBlindMode() && $round && $round->status === 'collecting';
+
         if ($round) {
             $categoryTitle = $round->category->title;
             $categorySource = $round->category->source;
             $categoryAsOf = $round->category->as_of;
             $categoryAttribution = $round->category->attribution;
             $categoryDescription = $round->category->description;
+
+            $roundDoublePlayerIds = $round->roundDoubles()->pluck('player_id')->values()->all();
 
             $answers = $round->category->answers->sortBy('position');
             $hasFrictionAnswers = $answers->contains(fn($a) => $a->position > $game->top_answers_count);
@@ -96,8 +107,21 @@ class GameStateDTO
                     'playerId' => $pa->player_id,
                     'playerName' => $pa->player->name,
                     'playerColor' => $pa->player->color,
-                    'answerText' => $pa->input_text ?? ($pa->answer->text ?? 'Not on list'),
+                    'answerText' => $isBlindCollecting ? null : ($pa->input_text ?? ($pa->answer->text ?? 'Not on list')),
+                    'hidden' => $isBlindCollecting,
+                    'doubled' => (bool) $pa->was_doubled,
                 ];
+
+                if ($pa->answer_id === null && !$isBlindCollecting) {
+                    $offListAnswers[] = [
+                        'playerId' => $pa->player_id,
+                        'playerName' => $pa->player->name,
+                        'playerColor' => $pa->player->color,
+                        'answerText' => $pa->input_text ?: 'No Answer',
+                        'doubled' => (bool) $pa->was_doubled,
+                        'points' => (int) $pa->points_awarded,
+                    ];
+                }
             }
         }
 
@@ -107,6 +131,16 @@ class GameStateDTO
             'name' => $p->name,
             'color' => $p->color,
         ])->values()->toArray();
+
+        $memberCounts = $game->isTeamMode()
+            ? $game->teamMembers()->whereNull('removed_at')->whereNotNull('player_id')
+                ->selectRaw('player_id, COUNT(*) as total')
+                ->groupBy('player_id')
+                ->pluck('total', 'player_id')
+                ->all()
+            : [];
+
+        $isLobby = in_array($game->status, ['draft', 'ready'], true) || (bool) $game->show_join_overlay;
 
         return new self(
             game_id: $game->id,
@@ -138,6 +172,13 @@ class GameStateDTO
                 'total_score' => $p->total_score,
                 'double_used' => $p->double_used,
                 'doubles_remaining' => $p->doublesRemaining(),
+                'member_count' => (int) ($memberCounts[$p->id] ?? 0),
+                ...($isLobby ? [
+                    'is_connected' => $game->isTeamMode()
+                        ? ((int) ($memberCounts[$p->id] ?? 0) > 0)
+                        : $p->isConnected(),
+                    'is_gm_created' => $game->isTeamMode() ? false : $p->isGmCreated(),
+                ] : []),
             ])->values()->toArray(),
             config: [
                 'topAnswersCount' => $game->top_answers_count,
@@ -154,7 +195,12 @@ class GameStateDTO
             turn_duration: (int) ($turnInfo['turnDuration'] ?? 0),
             category_source: $categorySource,
             category_as_of: $categoryAsOf,
-            category_attribution: $categoryAttribution
+            category_attribution: $categoryAttribution,
+            game_mode: $game->mode ?? 'classic',
+            allow_duplicates: $game->allowsDuplicates(),
+            round_double_player_ids: $roundDoublePlayerIds,
+            off_list_answers: $offListAnswers,
+            show_join_overlay: (bool) $game->show_join_overlay
         );
     }
 
@@ -162,7 +208,12 @@ class GameStateDTO
     {
         return [
             'gameId' => $this->game_id,
+            'gameMode' => $this->game_mode,
+            'allowDuplicates' => $this->allow_duplicates,
+            'roundDoublePlayerIds' => $this->round_double_player_ids,
+            'offListAnswers' => $this->off_list_answers,
             'showRules' => $this->show_rules,
+            'showJoinOverlay' => $this->show_join_overlay,
             'currentRound' => $this->current_round,
             'totalRounds' => $this->total_rounds,
             'roundStatus' => $this->round_status,

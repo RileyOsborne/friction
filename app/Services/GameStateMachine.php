@@ -9,8 +9,13 @@ use App\Exceptions\InvalidStateTransitionException;
 use App\Models\Game;
 use App\Models\Round;
 use App\Models\Category;
+use App\Models\RoundDouble;
+use App\Models\TeamRoundSignal;
+use App\Models\TeamSuggestion;
+use App\Models\TeamSuggestionVote;
 use App\Services\AnswerMatcher;
 use App\Services\ScoringService;
+use App\Services\TeamHuddleService;
 use App\DTOs\GameStateDTO;
 use Illuminate\Support\Facades\DB;
 
@@ -18,13 +23,15 @@ class GameStateMachine
 {
     protected AnswerMatcher $matcher;
     protected ScoringService $scorer;
+    protected TeamHuddleService $teamHuddle;
 
     public function __construct(
         protected Game $game
     ) {
-        $this->game->load(['players', 'rounds.category.answers', 'rounds.playerAnswers.player', 'rounds.playerAnswers.answer']);
+        $this->game->load(['players', 'rounds.category.answers', 'rounds.playerAnswers.player', 'rounds.playerAnswers.answer', 'rounds.roundDoubles']);
         $this->matcher = new AnswerMatcher();
         $this->scorer = new ScoringService();
+        $this->teamHuddle = new TeamHuddleService();
     }
 
     /**
@@ -99,6 +106,10 @@ class GameStateMachine
 
             if ($roundIds->isNotEmpty()) {
                 \App\Models\PlayerAnswer::whereIn('round_id', $roundIds)->delete();
+                RoundDouble::whereIn('round_id', $roundIds)->delete();
+                TeamRoundSignal::whereIn('round_id', $roundIds)->delete();
+                TeamSuggestionVote::whereIn('round_id', $roundIds)->delete();
+                TeamSuggestion::whereIn('round_id', $roundIds)->delete();
             }
 
             $this->game->players()->update([
@@ -115,6 +126,7 @@ class GameStateMachine
                 'status' => GameStatus::Ready->value,
                 'current_round' => 1,
                 'show_rules' => true,
+                'show_join_overlay' => false,
                 'timer_running' => false,
                 'timer_started_at' => null,
             ]);
@@ -135,18 +147,114 @@ class GameStateMachine
     }
 
     /**
+     * Temporarily interrupt presentation with the Join QR / Lobby view (or resume exact slide).
+     */
+    public function toggleJoinOverlay(): bool
+    {
+        $next = !((bool) $this->game->show_join_overlay);
+        $this->game->update(['show_join_overlay' => $next]);
+        $this->refresh();
+        $this->broadcast();
+
+        return $next;
+    }
+
+    /**
+     * Toggle a solo player's 2x Double activation during the Intro phase (before answering begins).
+     */
+    public function toggleRoundDouble(string $playerId): bool
+    {
+        $round = $this->getCurrentRound();
+        if (!$round || $round->status !== RoundStatus::Intro->value) {
+            return false;
+        }
+
+        $player = $this->game->players()->find($playerId);
+        if (!$player || !$player->isActive()) {
+            return false;
+        }
+
+        $existing = RoundDouble::where('round_id', $round->id)
+            ->where('player_id', $player->id)
+            ->first();
+
+        if ($existing) {
+            $existing->delete();
+            $this->refresh();
+            $this->broadcast();
+            return false;
+        }
+
+        if (!$player->canUseDouble()) {
+            return false;
+        }
+
+        RoundDouble::create([
+            'round_id' => $round->id,
+            'player_id' => $player->id,
+        ]);
+
+        $this->refresh();
+        $this->broadcast();
+
+        return true;
+    }
+
+    /**
+     * Check whether a player/team locked in 2x Double for a given round during Intro.
+     */
+    public function hasRoundDouble(Round $round, string $playerId): bool
+    {
+        return RoundDouble::where('round_id', $round->id)
+            ->where('player_id', $playerId)
+            ->exists();
+    }
+
+    /**
+     * Check whether an answer text duplicates a submission already recorded in this round.
+     */
+    public function isDuplicateSubmission(Round $round, string $answerText, ?string $excludePlayerId = null): bool
+    {
+        $normalized = $this->matcher->normalize($answerText);
+        if ($normalized === '') {
+            return false;
+        }
+
+        $existing = \App\Models\PlayerAnswer::where('round_id', $round->id)
+            ->when($excludePlayerId, fn ($q) => $q->where('player_id', '!=', $excludePlayerId))
+            ->get(['input_text']);
+
+        foreach ($existing as $pa) {
+            if ($pa->input_text && $pa->input_text !== 'Timed Out' && $this->matcher->normalize($pa->input_text) === $normalized) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Start collecting answers for the current round.
-     * Automatically starts the first player's timer when enabled.
+     * Finalizes Intro 2x double locks and starts the timer when enabled.
      */
     public function startCollecting(): void
     {
         $round = $this->getCurrentRound();
         if (!$round) return;
 
+        $fromIntro = $round->status === RoundStatus::Intro->value;
+
+        // Finalize Team Mode Intro 2x double votes when transitioning from Intro
+        if ($fromIntro && $this->game->isTeamMode()) {
+            foreach ($this->game->players->filter(fn ($p) => $p->isActive()) as $team) {
+                $this->teamHuddle->syncTeamRoundDouble($round, $team);
+            }
+        }
+
         $this->transitionRound($round, RoundStatus::Collecting);
 
         $firstPlayerLimit = $this->getTurnTimeLimit(0);
-        if ($firstPlayerLimit > 0) {
+        if ($fromIntro && $firstPlayerLimit > 0) {
             $this->game->update([
                 'timer_running' => true,
                 'timer_started_at' => now(),
@@ -157,7 +265,7 @@ class GameStateMachine
                 'timer_started_at' => null,
             ]);
         }
-        $this->game->refresh();
+        $this->refresh();
 
         $this->broadcast();
     }
@@ -369,7 +477,22 @@ class GameStateMachine
 
         $submittedPlayerIds = $round->playerAnswers->pluck('player_id')->toArray();
 
-        // Find first player in turn order who hasn't submitted
+        // Blind Solo mode: everyone answers simultaneously on one shared countdown
+        if ($this->game->isBlindMode()) {
+            $allAnswered = $turnOrder->every(fn ($p) => in_array($p->id, $submittedPlayerIds, true));
+            $roundDuration = max(0, (int) ($this->game->thinking_time ?? 45));
+            $timerMode = $allAnswered ? null : ($roundDuration > 0 ? 'countdown' : 'none');
+
+            return [
+                'currentPlayer' => null,
+                'currentTurnIndex' => 0,
+                'timerMode' => $timerMode,
+                'turnDuration' => $allAnswered ? 0 : $roundDuration,
+                'allAnswered' => $allAnswered,
+            ];
+        }
+
+        // Classic & Team modes: sequential turn order
         $currentPlayer = null;
         $currentTurnIndex = null;
 
@@ -396,13 +519,20 @@ class GameStateMachine
 
     /**
      * Advance to next turn - called after a player submits or times out.
-     * Starts a fresh countdown for the next player when their timer is enabled.
+     * In Blind mode, keeps the shared timer running until everyone has answered.
      */
     public function advanceTurn(): void
     {
         // Refresh the whole game and current round to get latest submissions
         $this->refresh();
         $turnInfo = $this->getCurrentTurnInfo();
+
+        if ($this->game->isBlindMode()) {
+            if ($turnInfo['allAnswered']) {
+                $this->stopTimer();
+            }
+            return;
+        }
 
         if ($turnInfo['allAnswered'] || $turnInfo['timerMode'] !== 'countdown') {
             $this->stopTimer();
@@ -416,8 +546,10 @@ class GameStateMachine
     }
 
     /**
-     * If the active player's countdown has expired, record a "Timed Out" entry
-     * with the not-on-list penalty and automatically advance to the next player.
+     * Handle timer expiration across Classic, Blind, and Team modes.
+     * - Blind mode: marks all unsubmitted players as Timed Out when the shared clock hits 0.
+     * - Team mode: auto-locks the team's highest-voted suggestion if any was pitched; otherwise Timed Out.
+     * - Classic mode: records Timed Out for the active player and advances to the next turn.
      */
     public function checkAndHandleTimeout(): bool
     {
@@ -433,12 +565,7 @@ class GameStateMachine
         }
 
         $turnInfo = $this->getCurrentTurnInfo();
-        if (
-            $turnInfo['allAnswered']
-            || $turnInfo['timerMode'] !== 'countdown'
-            || !$turnInfo['currentPlayer']
-            || $turnInfo['turnDuration'] <= 0
-        ) {
+        if ($turnInfo['allAnswered'] || $turnInfo['timerMode'] !== 'countdown' || $turnInfo['turnDuration'] <= 0) {
             return false;
         }
 
@@ -447,7 +574,62 @@ class GameStateMachine
             return false;
         }
 
+        // Blind mode: time out all remaining unsubmitted players at once
+        if ($this->game->isBlindMode()) {
+            $activePlayers = $this->game->players->filter(fn ($p) => $p->isActive())->values();
+            $recordedAny = DB::transaction(function () use ($round, $activePlayers) {
+                $submittedIds = \App\Models\PlayerAnswer::where('round_id', $round->id)->pluck('player_id')->all();
+                $nextOrder = (\App\Models\PlayerAnswer::where('round_id', $round->id)->max('answer_order') ?? 0) + 1;
+                $any = false;
+
+                foreach ($activePlayers as $player) {
+                    if (in_array($player->id, $submittedIds, true)) {
+                        continue;
+                    }
+                    $wasDoubled = $this->hasRoundDouble($round, $player->id) && $player->canUseDouble();
+                    $penalty = (int) $this->game->not_on_list_penalty * ($wasDoubled ? $this->game->double_multiplier : 1);
+
+                    \App\Models\PlayerAnswer::create([
+                        'round_id' => $round->id,
+                        'player_id' => $player->id,
+                        'answer_id' => null,
+                        'input_text' => 'Timed Out',
+                        'points_awarded' => $penalty,
+                        'was_doubled' => $wasDoubled,
+                        'answer_order' => $nextOrder++,
+                    ]);
+                    $any = true;
+                }
+
+                return $any;
+            });
+
+            $this->stopTimer();
+            if ($recordedAny) {
+                $this->game->refresh();
+                $this->scorer->recalculateScores($this->game);
+            }
+            $this->refresh();
+            $this->broadcast();
+
+            return $recordedAny;
+        }
+
+        if (!$turnInfo['currentPlayer']) {
+            return false;
+        }
+
         $timedOutPlayer = $turnInfo['currentPlayer'];
+
+        // Team mode: auto-lock the highest-voted pitched suggestion before falling back to Timed Out
+        if ($this->game->isTeamMode()) {
+            $topSuggestion = $this->teamHuddle->resolveTopSuggestionForTimeout($this, $round, $timedOutPlayer);
+            if ($topSuggestion !== null) {
+                $this->submitPlayerAnswer($timedOutPlayer->id, $topSuggestion, null);
+                $this->broadcast();
+                return true;
+            }
+        }
 
         $recorded = DB::transaction(function () use ($round, $timedOutPlayer) {
             $alreadyExists = \App\Models\PlayerAnswer::where('round_id', $round->id)
@@ -459,14 +641,16 @@ class GameStateMachine
             }
 
             $nextOrder = (\App\Models\PlayerAnswer::where('round_id', $round->id)->max('answer_order') ?? 0) + 1;
+            $wasDoubled = $this->hasRoundDouble($round, $timedOutPlayer->id) && $timedOutPlayer->canUseDouble();
+            $penalty = (int) $this->game->not_on_list_penalty * ($wasDoubled ? $this->game->double_multiplier : 1);
 
             \App\Models\PlayerAnswer::create([
                 'round_id' => $round->id,
                 'player_id' => $timedOutPlayer->id,
                 'answer_id' => null,
                 'input_text' => 'Timed Out',
-                'points_awarded' => (int) $this->game->not_on_list_penalty,
-                'was_doubled' => false,
+                'points_awarded' => $penalty,
+                'was_doubled' => $wasDoubled,
                 'answer_order' => $nextOrder,
             ]);
 
@@ -486,15 +670,21 @@ class GameStateMachine
     }
 
     /**
-     * Process and save a player's answer submission.
+     * Process and save a player's or team's answer submission.
+     * Respects Intro-locked 2x Double from round_doubles (or explicit $useDouble when passed by GM/tests).
      */
-    public function submitPlayerAnswer(string $playerId, string $answerText, bool $useDouble = false): void
+    public function submitPlayerAnswer(string $playerId, string $answerText, ?bool $useDouble = null): void
     {
         $round = $this->getCurrentRound();
         if (!$round) return;
 
         $player = \App\Models\Player::find($playerId);
         if (!$player) return;
+
+        $introLockedDouble = $this->hasRoundDouble($round, $playerId);
+        $effectiveDouble = $useDouble === null
+            ? $introLockedDouble
+            : ($useDouble || $introLockedDouble);
 
         // Delete any existing answer for this player in this round
         \App\Models\PlayerAnswer::where('round_id', $round->id)
@@ -505,7 +695,7 @@ class GameStateMachine
         $answer = $this->matcher->match($answerText, $round->category->answers);
 
         // Calculate points using scoring service
-        $points = $this->scorer->calculatePoints($answer?->points, $this->game, $useDouble, $player);
+        $points = $this->scorer->calculatePoints($answer?->points, $this->game, $effectiveDouble, $player);
 
         // Create player answer record
         \App\Models\PlayerAnswer::create([
@@ -514,7 +704,7 @@ class GameStateMachine
             'answer_id' => $answer?->id,
             'input_text' => $answerText,
             'points_awarded' => (int) $points,
-            'was_doubled' => $useDouble && $player->canUseDouble(),
+            'was_doubled' => $effectiveDouble && $player->canUseDouble(),
         ]);
 
         $this->game->refresh();
@@ -625,7 +815,7 @@ class GameStateMachine
     public function refresh(): self
     {
         $this->game->refresh();
-        $this->game->load(['players', 'rounds.category.answers', 'rounds.playerAnswers.player', 'rounds.playerAnswers.answer']);
+        $this->game->load(['players', 'rounds.category.answers', 'rounds.playerAnswers.player', 'rounds.playerAnswers.answer', 'rounds.roundDoubles']);
         return $this;
     }
 }

@@ -23,7 +23,7 @@ enum RoundStatus: string
             self::Intro => [self::Collecting, self::Pending],
             self::Collecting => [self::Revealing, self::Intro], // Can go back to intro
             self::Revealing => [self::Friction, self::Scoring, self::Collecting], // Can go back to collecting
-            self::Friction => [self::Scoring, self::Revealing], // Can go back to revealing
+            self::Friction => [self::Scoring, self::Revealing, self::Collecting], // Can go back to revealing or collecting
             self::Scoring => [self::Complete, self::Revealing, self::Friction], // Can go back to revealing/friction
             self::Complete => [self::Pending],
         };

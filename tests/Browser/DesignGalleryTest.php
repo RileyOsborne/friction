@@ -42,7 +42,7 @@ class DesignGalleryTest extends DuskTestCase
                 ->waitForText($player->name)
                 ->pause(500)
                 ->press($player->name)
-                ->waitForRoute('player.play', [$game->id])
+                ->waitForRoute('player.play', [$game])
                 ->pause(1000);
 
             $gmPath = route('games.control', $game, false);

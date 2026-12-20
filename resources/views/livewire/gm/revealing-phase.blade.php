@@ -42,21 +42,45 @@ new class extends Component {
         $this->dispatch('transition-to-collecting');
     }
 
+    public function overrideAnswerMatch(string $playerId, string $answerId): void
+    {
+        $stateMachine = new GameStateMachine($this->game);
+        $stateMachine->overridePlayerAnswerMatch(
+            $playerId,
+            $answerId !== '' ? $answerId : null
+        );
+        $stateMachine->broadcast();
+
+        $this->currentRound->refresh();
+        $this->currentRound->load(['playerAnswers.player', 'playerAnswers.answer']);
+        $this->dispatch('state-updated');
+    }
+
     public function with(): array
     {
+        $this->currentRound->load(['playerAnswers.player', 'playerAnswers.answer', 'category.answers']);
         $answers = $this->currentRound->category->answers->sortBy('position');
-        
+
         $playerAnswerMap = [];
         foreach ($this->currentRound->playerAnswers as $pa) {
             $playerAnswerMap[$pa->player_id] = [
                 'answer' => $pa->answer,
-                'was_doubled' => $pa->was_doubled,
+                'answer_id' => $pa->answer_id,
+                'raw_text' => $pa->input_text ?? '',
+                'points' => $pa->points_awarded,
+                'was_doubled' => (bool) $pa->was_doubled,
             ];
         }
+
+        $activePlayers = $this->game->players
+            ->filter(fn ($p) => $p->isActive())
+            ->sortBy('position')
+            ->values();
 
         return [
             'answers' => $answers,
             'playerAnswerMap' => $playerAnswerMap,
+            'activePlayers' => $activePlayers,
             'players' => $this->game->players,
         ];
     }
@@ -139,6 +163,63 @@ new class extends Component {
             </div>
         @endforeach
     </div>
+
+    <!-- Inline GM Answer Match Adjustments (live-updates board & TV immediately) -->
+    @if(!empty($playerAnswerMap))
+        @php
+            $matchSelectOptions = array_merge(
+                [['value' => '', 'label' => 'Off List (' . $game->not_on_list_penalty . ' pts)', 'tone' => 'default']],
+                $answers->map(fn ($a) => [
+                    'value' => $a->id,
+                    'label' => '#' . $a->position . ' ' . $a->display_text . ' (' . ($a->points > 0 ? '+' : '') . $a->points . ($a->is_friction ? ' · Friction' : '') . ')',
+                    'tone' => $a->is_friction ? 'friction' : 'safe',
+                ])->values()->all()
+            );
+        @endphp
+        <div class="pt-3 border-t border-white/10 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="fx-kicker">Submitted Answers &amp; Match Override</span>
+                <span class="text-[11px] text-slate-400">Adjust any match live — updates the reveal board &amp; scores immediately</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                @foreach($activePlayers as $pl)
+                    @php $pa = $playerAnswerMap[$pl->id] ?? null; @endphp
+                    @if($pa)
+                        @php
+                            $isOnList = $pa['answer_id'] !== null;
+                            $isFrictionHit = (bool) ($pa['answer']?->is_friction ?? false);
+                        @endphp
+                        <div wire:key="reveal-override-{{ $pl->id }}" class="fx-subcard p-2.5 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: {{ $pl->color }}"></span>
+                                    <span class="text-xs font-bold text-white truncate">{{ $pl->name }}</span>
+                                    @if($pa['was_doubled'])
+                                        <span class="fx-badge !text-[9px] !py-0 !px-1.5 bg-gold text-canvas">{{ $game->double_multiplier }}×</span>
+                                    @endif
+                                </div>
+                                <span class="fx-tabular text-[11px] font-bold shrink-0 {{ $isOnList ? ($isFrictionHit ? 'text-friction' : 'text-safe') : 'text-slate-400' }}">
+                                    {{ $pa['points'] > 0 ? '+' : '' }}{{ $pa['points'] }} pts
+                                </span>
+                            </div>
+                            <div class="text-xs text-slate-300 truncate" title="{{ $pa['raw_text'] }}">
+                                &ldquo;{{ $pa['raw_text'] ?: 'No Answer' }}&rdquo;
+                            </div>
+                            <x-fx-select
+                                :options="$matchSelectOptions"
+                                :value="$pa['answer_id']"
+                                :placeholder="'Off List (' . $game->not_on_list_penalty . ' pts)'"
+                                :compact="true"
+                                :min-menu-width="260"
+                                trigger-class="bg-canvas border {{ $isOnList ? ($isFrictionHit ? 'border-friction/45 text-friction' : 'border-safe/40 text-safe') : 'border-white/15 text-slate-300' }}"
+                                on-select="$wire.overrideAnswerMatch('{{ $pl->id }}', value)"
+                            />
+                        </div>
+                    @endif
+                @endforeach
+            </div>
+        </div>
+    @endif
 
     <div class="pt-3.5 border-t border-white/10 flex flex-wrap justify-between items-center gap-3">
         <div class="flex items-center gap-2">

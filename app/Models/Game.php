@@ -36,7 +36,13 @@ class Game extends Model
 {
     use HasFactory, HasUlids;
 
+    public const MODE_CLASSIC = 'classic';
+    public const MODE_BLIND = 'blind';
+    public const MODE_TEAM = 'team';
+
     protected $attributes = [
+        'mode' => 'classic',
+        'allow_duplicates' => false,
         'thinking_time' => 60,
         'turn_time' => 15,
     ];
@@ -48,6 +54,8 @@ class Game extends Model
         'total_rounds',
         'current_round',
         'status',
+        'mode',
+        'allow_duplicates',
         'join_code',
         'thinking_time',
         'turn_time',
@@ -55,6 +63,7 @@ class Game extends Model
         'timer_running',
         'timer_started_at',
         'show_rules',
+        'show_join_overlay',
         // Game configuration
         'top_answers_count',
         'friction_penalty',
@@ -74,6 +83,8 @@ class Game extends Model
         'timer_running' => 'boolean',
         'timer_started_at' => 'datetime',
         'show_rules' => 'boolean',
+        'show_join_overlay' => 'boolean',
+        'allow_duplicates' => 'boolean',
         // Game configuration
         'top_answers_count' => 'integer',
         'friction_penalty' => 'integer',
@@ -123,6 +134,34 @@ class Game extends Model
         return $this->hasMany(PlayerSession::class);
     }
 
+    /**
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany<\App\Models\TeamMember, $this>
+     */
+    public function teamMembers(): HasMany
+    {
+        return $this->hasMany(TeamMember::class);
+    }
+
+    public function isClassicMode(): bool
+    {
+        return ($this->mode ?? 'classic') === 'classic';
+    }
+
+    public function isBlindMode(): bool
+    {
+        return ($this->mode ?? 'classic') === 'blind';
+    }
+
+    public function isTeamMode(): bool
+    {
+        return ($this->mode ?? 'classic') === 'team';
+    }
+
+    public function allowsDuplicates(): bool
+    {
+        return (bool) $this->allow_duplicates || $this->isBlindMode();
+    }
+
     public static function generateJoinCode(): string
     {
         do {
@@ -132,14 +171,19 @@ class Game extends Model
         return $code;
     }
 
+    public function getRouteKeyName(): string
+    {
+        return 'join_code';
+    }
+
     /**
      * Resolve route model binding - case-insensitive for join_code.
      */
     public function resolveRouteBinding($value, $field = null)
     {
-        if ($field === 'join_code') {
-            // Case-insensitive lookup for join_code
-            return $this->where('join_code', strtoupper($value))->first();
+        $column = $field ?? $this->getRouteKeyName();
+        if ($column === 'join_code') {
+            return $this->where('join_code', strtoupper(trim((string) $value)))->first();
         }
 
         return parent::resolveRouteBinding($value, $field);
@@ -166,15 +210,21 @@ class Game extends Model
         static::creating(function (Game $game) {
             // Initialize player_count to 0 if not set (players join dynamically)
             $game->player_count = $game->player_count ?? 0;
-            // Total rounds will be calculated dynamically as players join
-            $game->total_rounds = $game->player_count * ($game->rounds_per_player ?? 2);
+            $game->mode = $game->mode ?? 'classic';
+            if ($game->mode === 'blind') {
+                $game->allow_duplicates = true;
+                $game->total_rounds = $game->total_rounds ?: 10;
+            } else {
+                // Total rounds will be calculated dynamically as players/teams join
+                $game->total_rounds = $game->player_count * ($game->rounds_per_player ?? 2);
+            }
             $game->join_code = static::generateJoinCode();
         });
     }
 
     /**
-     * Recalculate player_count and total_rounds based on active players.
-     * Call this after players join, leave, or are removed.
+     * Recalculate player_count and total_rounds based on active players/teams.
+     * Call this after players/teams join, leave, or are removed.
      */
     public function recalculateFromPlayers(): void
     {
@@ -182,10 +232,13 @@ class Game extends Model
             ->whereNull('removed_at')
             ->count();
 
-        $this->update([
-            'player_count' => $activeCount,
-            'total_rounds' => $activeCount * ($this->rounds_per_player ?? 2),
-        ]);
+        $updates = ['player_count' => $activeCount];
+
+        if (!$this->isBlindMode()) {
+            $updates['total_rounds'] = $activeCount * ($this->rounds_per_player ?? 2);
+        }
+
+        $this->update($updates);
     }
 
     /**
@@ -208,11 +261,19 @@ class Game extends Model
     }
 
     /**
-     * Joining and returning to setup lock out once Round 1 starts (after rules are dismissed).
+     * Joining locks out once Round 1 starts (after rules are dismissed),
+     * unless the GM temporarily opens the Join QR overlay to let someone join/reconnect.
      */
     public function isJoinLocked(): bool
     {
-        return $this->status === 'completed'
-            || ($this->status === 'playing' && !$this->show_rules);
+        if ($this->status === 'completed') {
+            return true;
+        }
+
+        if ($this->show_join_overlay) {
+            return false;
+        }
+
+        return $this->status === 'playing' && !$this->show_rules;
     }
 }

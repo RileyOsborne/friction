@@ -156,6 +156,12 @@ new #[Layout('components.layouts.app')] #[Title('Game Master Control')] class ex
         $this->redirect(route('games.show', $this->game));
     }
 
+    public function toggleJoinOverlay(): void
+    {
+        $this->getStateMachine()->toggleJoinOverlay();
+        $this->refreshAll();
+    }
+
     public function broadcastState(): void
     {
         $state = $this->getStateMachine()->broadcast();
@@ -230,10 +236,22 @@ new #[Layout('components.layouts.app')] #[Title('Game Master Control')] class ex
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
-            @if($game->join_code && !$game->isJoinLocked())
-                <span class="fx-badge bg-surface-elev text-white border border-white/15 hidden sm:inline-flex">
-                    CODE {{ $game->join_code }}
+            @if($game->join_code)
+                <span class="fx-badge bg-surface-elev text-white border border-white/15 hidden md:inline-flex">
+                    <span class="text-slate-400 font-medium normal-case tracking-normal">{{ preg_replace('#^https?://#', '', join_base_url()) }}/join</span>
+                    <span class="w-px h-3 bg-white/15"></span>
+                    <span class="text-signal">{{ $game->join_code }}</span>
                 </span>
+                <span class="fx-badge bg-surface-elev text-signal border border-white/15 inline-flex md:hidden">
+                    {{ $game->join_code }}
+                </span>
+            @endif
+            @if($game->status === 'playing')
+                <button type="button"
+                        wire:click="toggleJoinOverlay"
+                        class="fx-btn !py-1.5 !px-3 {{ $game->show_join_overlay ? 'fx-btn-safe' : 'fx-btn-ghost border-signal/40 text-signal hover:text-white' }}">
+                    {{ $game->show_join_overlay ? '← Resume Presentation' : 'Show Join QR' }}
+                </button>
             @endif
             <a href="{{ route('games.present', $game) }}" target="friction-presentation" class="fx-btn fx-btn-primary !py-1.5 !px-3">
                 Present
@@ -243,6 +261,20 @@ new #[Layout('components.layouts.app')] #[Title('Game Master Control')] class ex
             </button>
         </div>
     </header>
+
+    @if($game->show_join_overlay)
+        <div class="bg-signal/15 border-b border-signal/40 px-4 sm:px-6 py-2.5">
+            <div class="max-w-[105rem] mx-auto flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+                <div class="flex items-center gap-2 text-white font-semibold">
+                    <span class="fx-badge bg-signal text-canvas">Join QR Active</span>
+                    <span>Presentation is temporarily showing the Join screen (joining unlocked for reconnects / late players).</span>
+                </div>
+                <button type="button" wire:click="toggleJoinOverlay" class="fx-btn fx-btn-safe !py-1 !px-3 !text-xs">
+                    &larr; Resume Round {{ $game->current_round }}
+                </button>
+            </div>
+        </div>
+    @endif
 
     <main class="flex-1 w-full max-w-[105rem] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-6 flex flex-col justify-center">
         <div class="grid grid-cols-1 lg:grid-cols-[1fr_20rem] gap-5 items-stretch">

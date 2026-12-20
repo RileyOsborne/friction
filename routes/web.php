@@ -37,52 +37,82 @@ Route::middleware('auth')->group(function () {
     Volt::route('/categories/{category}', 'pages.categories.show')->name('categories.show');
     Volt::route('/categories/{category}/edit', 'pages.categories.edit')->name('categories.edit');
 
-    // Game management
+    // Game management (all keyed by 6-char join_code)
     Volt::route('/games', 'pages.games.index')->name('games.index');
     Volt::route('/games/create', 'pages.games.create')->name('games.create');
-    Volt::route('/games/{game}', 'pages.games.show')->name('games.show');
-    Volt::route('/games/{game}/edit', 'pages.games.edit')->name('games.edit');
+    Volt::route('/games/{game}', 'pages.games.show')->name('games.show')
+        ->missing(fn() => response()->view('errors.404', ['title' => 'Game Not Found', 'message' => 'This game no longer exists or may have been deleted.'], 404));
+    Volt::route('/games/{game}/edit', 'pages.games.edit')->name('games.edit')
+        ->missing(fn() => response()->view('errors.404', ['title' => 'Game Not Found', 'message' => 'This game no longer exists or may have been deleted.'], 404));
 
-    // Gameplay (Two-Tab System)
-    Volt::route('/games/{game}/control', 'pages.games.control')->name('games.control');
+    // GM Gameplay Control Console
+    Volt::route('/control/{game}', 'pages.games.control')->name('games.control')
+        ->missing(fn() => response()->view('errors.404', ['title' => 'Game Not Found', 'message' => 'This game no longer exists or may have been deleted.'], 404));
 });
 
 // Presentation view (regular Blade, not Livewire - it's all JavaScript)
-// Public so people in the room can see it
-Route::get('/games/{game}/present', function (\App\Models\Game $game) {
+// Public so people in the room or a TV browser can open it by game code
+Route::get('/present', function () {
+    return view('games.present-join');
+})->name('games.present.index');
+
+Route::post('/present', function (\Illuminate\Http\Request $request) {
+    $validated = $request->validate([
+        'join_code' => 'required|string|size:6',
+    ]);
+
+    $code = strtoupper(trim($validated['join_code']));
+    $game = \App\Models\Game::where('join_code', $code)->first();
+
+    if (!$game) {
+        return back()
+            ->withInput()
+            ->withErrors(['join_code' => 'Game not found. Check the 6-character code and try again.']);
+    }
+
+    return redirect()->route('games.present', $game);
+})->name('games.present.find');
+
+// Explicit not-found route for deleted games (used when redirecting after deletion)
+Route::get('/present/{code}/not-found', function () {
+    return response()->view('games.present-not-found');
+})->name('games.present.not-found');
+
+Route::get('/present/{game}', function (\App\Models\Game $game) {
     $game->load(['players', 'rounds.category.answers', 'rounds.playerAnswers.player']);
     return view('games.present', compact('game'));
 })->name('games.present')
-  ->missing(fn() => response()->view('games.present-not-found'));
-
-// Explicit not-found route for deleted games (used when redirecting after deletion)
-Route::get('/present/{gameId}/not-found', function () {
-    return response()->view('games.present-not-found');
-})->name('games.present.not-found');
+  ->missing(fn() => response()->view('games.present-not-found', [], 404));
 
 // Player device routes (Public - players join via code)
 Route::get('/join', [PlayerJoinController::class, 'index'])->name('player.join');
 Route::post('/join', [PlayerJoinController::class, 'findGame'])->name('player.join.find');
 
-// Game-specific join routes with friendly 404 handling
-Route::get('/join/{game:join_code}', [PlayerJoinController::class, 'selectPlayer'])
+// Game-specific join routes with branded missing-game handling
+Route::get('/join/{game}', [PlayerJoinController::class, 'selectPlayer'])
     ->name('player.select')
-    ->missing(fn() => redirect()->route('player.join')->withErrors(['join_code' => 'Game not found. Please check the code and try again.']));
-Route::post('/join/{game:join_code}/claim', [PlayerJoinController::class, 'claimPlayer'])
+    ->missing(fn() => response()->view('player.game-not-found', [], 404));
+Route::post('/join/{game}/claim', [PlayerJoinController::class, 'claimPlayer'])
     ->name('player.claim')
-    ->missing(fn() => redirect()->route('player.join')->withErrors(['join_code' => 'Game not found.']));
-Route::post('/join/{game:join_code}/reconnect', [PlayerJoinController::class, 'reconnectPlayer'])
+    ->missing(fn() => response()->view('player.game-not-found', [], 404));
+Route::post('/join/{game}/reconnect', [PlayerJoinController::class, 'reconnectPlayer'])
     ->name('player.reconnect')
-    ->missing(fn() => redirect()->route('player.join')->withErrors(['join_code' => 'Game not found.']));
-Route::post('/join/{game:join_code}/register', [PlayerJoinController::class, 'registerPlayer'])
+    ->missing(fn() => response()->view('player.game-not-found', [], 404));
+Route::post('/join/{game}/register', [PlayerJoinController::class, 'registerPlayer'])
     ->name('player.register')
-    ->missing(fn() => redirect()->route('player.join')->withErrors(['join_code' => 'Game not found.']));
+    ->missing(fn() => response()->view('player.game-not-found', [], 404));
 
 // Player game view (Livewire)
-Volt::route('/play/{game}', 'pages.player.play')->name('player.play');
+Volt::route('/play/{game}', 'pages.player.play')->name('player.play')
+    ->missing(fn() => response()->view('player.game-not-found', [], 404));
 
 // Player heartbeat (called by polling to keep session alive)
 Route::post('/api/player/heartbeat', [PlayerJoinController::class, 'heartbeat'])->name('player.heartbeat');
 
 // Player disconnect (beacon API for immediate disconnect on page close)
 Route::post('/api/player/disconnect', [PlayerJoinController::class, 'disconnect'])->name('player.disconnect');
+
+// Branded 404 fallback inside the web middleware group so auth/session state is available
+Route::fallback(function () {
+    return response()->view('errors.404', [], 404);
+});
