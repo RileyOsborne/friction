@@ -274,26 +274,35 @@ class GameModesTest extends TestCase
         $sm->startCollecting();
         $round->refresh();
 
-        // Team B (waiting, NOT their turn) pitches "Italy" — Dave (1/2) does not lock Team B early
+        // Team B (waiting, NOT their turn) pitches "Italy" (starts at 0 votes) & Dave votes for it (1/2) -> does not lock Team B early
         $resB = $huddle->pitchSuggestion($sm, $round, $dave, 'Italy', 'confident');
         $this->assertTrue($resB['ok']);
         $this->assertFalse($resB['locked']);
+        $stateB = $huddle->getHuddleState($sm, $round, $teamB, $dave);
+        $italySuggestion = collect($stateB['suggestions'])->firstWhere('text', 'Italy');
+        $this->assertSame(0, $italySuggestion['votes']);
+        $huddle->voteSuggestion($sm, $round, $dave, $italySuggestion['id']);
         $this->assertDatabaseMissing('player_answers', ['round_id' => $round->id, 'player_id' => $teamB->id]);
 
-        // Team A (on turn): Alice pitches "Japan" (1/2 votes -> not locked yet)
+        // Team A (on turn): Alice pitches "Japan" (starts at 0 votes -> not locked)
         $resA1 = $huddle->pitchSuggestion($sm, $round, $alice, 'Japan', 'guess');
         $this->assertTrue($resA1['ok']);
         $this->assertFalse($resA1['locked']);
 
-        // Bob pitches "South Korea" as 'certain' (1/2 votes -> not locked yet)
+        // Bob pitches "South Korea" as 'certain' (starts at 0 votes -> not locked)
         $resA2 = $huddle->pitchSuggestion($sm, $round, $bob, 'South Korea', 'certain');
         $this->assertTrue($resA2['ok']);
         $this->assertFalse($resA2['locked']);
 
-        // Carol prefers Bob's "South Korea" and votes for it -> hits 2/3 majority -> AUTO-LOCKS Team A!
+        // Bob votes for "South Korea" (1/2 -> not locked yet), then Carol votes for it -> hits 2/3 majority -> AUTO-LOCKS Team A!
         $stateA = $huddle->getHuddleState($sm, $round, $teamA, $carol);
         $skSuggestion = collect($stateA['suggestions'])->firstWhere('text', 'South Korea');
         $this->assertNotNull($skSuggestion);
+        $this->assertSame(0, $skSuggestion['votes']);
+
+        $resA2Vote = $huddle->voteSuggestion($sm, $round, $bob, $skSuggestion['id']);
+        $this->assertTrue($resA2Vote['ok']);
+        $this->assertFalse($resA2Vote['locked']);
 
         $resA3 = $huddle->voteSuggestion($sm, $round, $carol, $skSuggestion['id']);
         $this->assertTrue($resA3['ok']);
@@ -305,7 +314,7 @@ class GameModesTest extends TestCase
         $this->assertTrue((bool) $teamAAnswer->was_doubled);
         $this->assertSame(20, $teamAAnswer->points_awarded); // #10 * 2 = 20
 
-        // Now it's Team B's turn! Expire Team B's timer -> auto-locks Dave's top-voted suggestion "Italy" (#7) instead of timing out!
+        // Now it's Team B's turn! Expire Team B's timer -> Dave's "Italy" has a clear 1-0 lead, so it auto-locks (#7)!
         $game->refresh();
         $game->update(['timer_started_at' => now()->subSeconds(60)]);
         $sm->refresh();
@@ -643,5 +652,112 @@ class GameModesTest extends TestCase
             ->assertSee('Smart Matching')
             ->assertSee('Game Master can override')
             ->assertSee('lastRevealFingerprint');
+    }
+
+    public function test_team_mode_forced_voting_and_tiebreaker_runoff(): void
+    {
+        Event::fake();
+
+        $user = User::factory()->create();
+        $category = $this->createCategoryWithAnswers();
+
+        $game = Game::factory()->create([
+            'user_id' => $user->id,
+            'mode' => Game::MODE_TEAM,
+            'status' => 'playing',
+            'show_rules' => false,
+            'current_round' => 1,
+            'total_rounds' => 1,
+            'thinking_time' => 90,
+            'turn_time' => 30,
+            'not_on_list_penalty' => -3,
+            'join_code' => 'TIE001',
+        ]);
+
+        $teamA = Player::factory()->create(['game_id' => $game->id, 'name' => 'Alpha', 'position' => 1, 'color' => '#38BDF8']);
+        $teamB = Player::factory()->create(['game_id' => $game->id, 'name' => 'Beta', 'position' => 2, 'color' => '#F43F5E']);
+
+        $alice = TeamMember::create(['game_id' => $game->id, 'player_id' => $teamA->id, 'name' => 'Alice', 'session_token' => 'tok-a', 'last_seen_at' => now()]);
+        $bob = TeamMember::create(['game_id' => $game->id, 'player_id' => $teamA->id, 'name' => 'Bob', 'session_token' => 'tok-b', 'last_seen_at' => now()]);
+        $carol = TeamMember::create(['game_id' => $game->id, 'player_id' => $teamA->id, 'name' => 'Carol', 'session_token' => 'tok-c', 'last_seen_at' => now()]);
+        TeamMember::create(['game_id' => $game->id, 'player_id' => $teamB->id, 'name' => 'Dave', 'session_token' => 'tok-d', 'last_seen_at' => now()]);
+
+        $round = Round::factory()->create([
+            'game_id' => $game->id,
+            'category_id' => $category->id,
+            'round_number' => 1,
+            'status' => RoundStatus::Collecting->value,
+        ]);
+
+        $sm = new GameStateMachine($game);
+        $huddle = new TeamHuddleService();
+
+        // 1. All 3 teammates pitch different answers -> all start at 0 votes!
+        $huddle->pitchSuggestion($sm, $round, $alice, 'Japan', 'confident');
+        $huddle->pitchSuggestion($sm, $round, $bob, 'France', 'confident');
+        $huddle->pitchSuggestion($sm, $round, $carol, 'Italy', 'guess');
+
+        $state0 = $huddle->getHuddleState($sm, $round, $teamA, $alice);
+        $this->assertCount(3, $state0['suggestions']);
+        foreach ($state0['suggestions'] as $s) {
+            $this->assertSame(0, $s['votes']);
+        }
+
+        // 2. Timer expires with 0 votes -> forces a 15s 'no_votes' runoff instead of auto-locking or timing out
+        $game->update(['timer_running' => true, 'timer_started_at' => now()->subSeconds(95)]);
+        $sm->refresh();
+        $this->assertTrue($sm->checkAndHandleTimeout());
+        $this->assertDatabaseMissing('player_answers', ['round_id' => $round->id, 'player_id' => $teamA->id]);
+
+        $stateNoVotes = $huddle->getHuddleState($sm, $round, $teamA, $alice);
+        $this->assertSame('no_votes', $stateNoVotes['runoffMode']);
+
+        // Clock was reset to ~15s remaining on Team A's 90s turn
+        $game->refresh();
+        $remaining = 90 - (now()->timestamp - $game->timer_started_at->timestamp);
+        $this->assertGreaterThanOrEqual(13, $remaining);
+        $this->assertLessThanOrEqual(16, $remaining);
+
+        // 3. Each teammate votes for a DIFFERENT answer (1-1-1 tie!) -> expires -> forces 'tie' runoff!
+        $byText = collect($stateNoVotes['suggestions'])->keyBy('text');
+        $huddle->voteSuggestion($sm, $round, $alice, $byText['Japan']['id']);
+        $huddle->voteSuggestion($sm, $round, $bob, $byText['France']['id']);
+        $huddle->voteSuggestion($sm, $round, $carol, $byText['Italy']['id']);
+
+        $game->update(['timer_running' => true, 'timer_started_at' => now()->subSeconds(95)]);
+        $sm->refresh();
+        $this->assertTrue($sm->checkAndHandleTimeout());
+        $this->assertDatabaseMissing('player_answers', ['round_id' => $round->id, 'player_id' => $teamA->id]);
+
+        // Tiebreaker runoff cleared votes on the 3 tied contenders and blocked new pitches
+        $stateTie = $huddle->getHuddleState($sm, $round, $teamA, $alice);
+        $this->assertSame('tie', $stateTie['runoffMode']);
+        $this->assertCount(3, $stateTie['suggestions']);
+        foreach ($stateTie['suggestions'] as $s) {
+            $this->assertSame(0, $s['votes']);
+        }
+        $blockedPitch = $huddle->pitchSuggestion($sm, $round, $alice, 'Germany', 'guess');
+        $this->assertFalse($blockedPitch['ok']);
+
+        // 4. Alice & Bob break the tie by voting for 'Japan' -> hits 2/3 majority -> locks immediately & clears runoff!
+        $tieByText = collect($stateTie['suggestions'])->keyBy('text');
+        $huddle->voteSuggestion($sm, $round, $alice, $tieByText['Japan']['id']);
+        $lockRes = $huddle->voteSuggestion($sm, $round, $bob, $tieByText['Japan']['id']);
+        $this->assertTrue($lockRes['ok']);
+        $this->assertTrue($lockRes['locked']);
+        $this->assertNull(TeamHuddleService::getRunoffMode($round->id, $teamA->id));
+
+        $teamAAnswer = PlayerAnswer::where('round_id', $round->id)->where('player_id', $teamA->id)->first();
+        $this->assertSame('Japan', $teamAAnswer->input_text);
+
+        // 5. Team B pitched nothing at all -> timer expires -> records null (No Answer Provided, -3)
+        $game->update(['timer_running' => true, 'timer_started_at' => now()->subSeconds(35)]);
+        $sm->refresh();
+        $this->assertTrue($sm->checkAndHandleTimeout());
+
+        $teamBAnswer = PlayerAnswer::where('round_id', $round->id)->where('player_id', $teamB->id)->first();
+        $this->assertNotNull($teamBAnswer);
+        $this->assertNull($teamBAnswer->input_text);
+        $this->assertSame(-3, $teamBAnswer->points_awarded);
     }
 }

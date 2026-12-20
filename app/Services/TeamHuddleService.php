@@ -13,11 +13,30 @@ use App\Models\TeamMember;
 use App\Models\TeamRoundSignal;
 use App\Models\TeamSuggestion;
 use App\Models\TeamSuggestionVote;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class TeamHuddleService
 {
+    public const RUNOFF_SECONDS = 15;
+
     protected AnswerMatcher $matcher;
+
+    public static function runoffCacheKey(string $roundId, string $teamId): string
+    {
+        return "team_runoff:{$roundId}:{$teamId}";
+    }
+
+    public static function getRunoffMode(string $roundId, string $teamId): ?string
+    {
+        $val = Cache::get(self::runoffCacheKey($roundId, $teamId));
+        return is_string($val) ? $val : null;
+    }
+
+    public static function clearRunoffMode(string $roundId, string $teamId): void
+    {
+        Cache::forget(self::runoffCacheKey($roundId, $teamId));
+    }
 
     public function __construct()
     {
@@ -116,7 +135,7 @@ class TeamHuddleService
     }
 
     /**
-     * Pitch a new answer suggestion (or vote on it if already pitched) during Collecting.
+     * Pitch a new answer suggestion (starts at 0 votes — teammates must explicitly tap to vote).
      * Returns ['ok' => bool, 'locked' => bool, 'error' => ?string]
      */
     public function pitchSuggestion(
@@ -141,6 +160,10 @@ class TeamHuddleService
             return ['ok' => false, 'locked' => true, 'error' => 'Your team already locked in an answer.'];
         }
 
+        if (self::getRunoffMode($round->id, $team->id) === 'tie') {
+            return ['ok' => false, 'locked' => false, 'error' => 'Tiebreaker vote in progress — tap one of the tied answers below!'];
+        }
+
         $text = trim($rawText);
         if ($text === '') {
             return ['ok' => false, 'locked' => false, 'error' => 'Enter an answer before pitching.'];
@@ -163,41 +186,26 @@ class TeamHuddleService
 
         $normalized = $this->matcher->normalize($text);
 
-        $suggestion = DB::transaction(function () use ($round, $team, $member, $text, $confidence, $normalized) {
-            // Check if an equivalent suggestion was already pitched by this team
-            $existing = TeamSuggestion::where('round_id', $round->id)
-                ->where('player_id', $team->id)
-                ->get()
-                ->first(fn ($s) => $this->matcher->normalize($s->text) === $normalized);
+        $existing = TeamSuggestion::where('round_id', $round->id)
+            ->where('player_id', $team->id)
+            ->get()
+            ->first(fn ($s) => $this->matcher->normalize($s->text) === $normalized);
 
-            if (!$existing) {
-                $existing = TeamSuggestion::create([
-                    'round_id' => $round->id,
-                    'player_id' => $team->id,
-                    'team_member_id' => $member->id,
-                    'text' => $text,
-                    'confidence' => $confidence,
-                ]);
-            }
+        if ($existing) {
+            return ['ok' => false, 'locked' => false, 'error' => 'That answer is already on the board — tap it below to cast your vote!'];
+        }
 
-            // Automatically cast this teammate's vote for the pitched suggestion
-            TeamSuggestionVote::updateOrCreate(
-                [
-                    'round_id' => $round->id,
-                    'team_member_id' => $member->id,
-                ],
-                [
-                    'team_suggestion_id' => $existing->id,
-                ]
-            );
+        TeamSuggestion::create([
+            'round_id' => $round->id,
+            'player_id' => $team->id,
+            'team_member_id' => $member->id,
+            'text' => $text,
+            'confidence' => $confidence,
+        ]);
 
-            return $existing;
-        });
-
-        $locked = $this->tryLockMajorityOnTurn($stateMachine, $round, $team, $suggestion);
         safe_broadcast(new TeamHuddleUpdated($game, $team->id));
 
-        return ['ok' => true, 'locked' => $locked, 'error' => null];
+        return ['ok' => true, 'locked' => false, 'error' => null];
     }
 
     /**
@@ -291,6 +299,7 @@ class TeamHuddleService
             return false;
         }
 
+        self::clearRunoffMode($round->id, $team->id);
         $stateMachine->submitPlayerAnswer($team->id, $suggestion->text, null);
         $stateMachine->broadcast();
 
@@ -298,10 +307,15 @@ class TeamHuddleService
     }
 
     /**
-     * When a team's countdown expires without hitting majority, pick the highest-voted
-     * available suggestion (earliest pitched breaks ties) so teams don't time out unnecessarily.
+     * Decide what happens when a team's countdown expires without hitting strict majority:
+     * - No valid (non-taken) suggestions -> 'timeout' (records null / No Answer Provided)
+     * - Clear unique highest vote-getter (> 0 votes) -> 'lock' with that winning suggestion
+     * - Tie at the top (e.g. 1-1-1, 2-2) OR 0 votes cast on existing pitches -> 'runoff'
+     *   (prunes eliminated/taken pitches, resets votes on contenders, and forces a fresh 15s vote!)
+     *
+     * @return array{action: 'lock'|'runoff'|'timeout', text?: string, mode?: 'tie'|'no_votes'}
      */
-    public function resolveTopSuggestionForTimeout(GameStateMachine $stateMachine, Round $round, Player $team): ?string
+    public function resolveTimeoutOutcome(GameStateMachine $stateMachine, Round $round, Player $team): array
     {
         $game = $stateMachine->getGame();
         $activeMemberIds = $team->activeTeamMembers()->pluck('id');
@@ -315,13 +329,45 @@ class TeamHuddleService
             ->orderBy('created_at')
             ->get();
 
-        foreach ($suggestions as $suggestion) {
-            if ($game->allowsDuplicates() || !$stateMachine->isDuplicateSubmission($round, $suggestion->text, $team->id)) {
-                return $suggestion->text;
-            }
+        $available = $suggestions->filter(
+            fn (TeamSuggestion $s) => $game->allowsDuplicates() || !$stateMachine->isDuplicateSubmission($round, $s->text, $team->id)
+        )->values();
+
+        if ($available->isEmpty()) {
+            self::clearRunoffMode($round->id, $team->id);
+            return ['action' => 'timeout'];
         }
 
-        return null;
+        $topVotes = (int) $available->first()->active_votes_count;
+        $topContenders = $available->filter(fn (TeamSuggestion $s) => (int) $s->active_votes_count === $topVotes)->values();
+
+        // Unique clear winner with at least 1 explicit vote -> lock it in!
+        if ($topVotes > 0 && $topContenders->count() === 1) {
+            self::clearRunoffMode($round->id, $team->id);
+            return ['action' => 'lock', 'text' => $topContenders->first()->text];
+        }
+
+        // Tie (2+ tied leaders) or nobody cast a vote yet (0 votes) -> force a fresh runoff vote!
+        $contenderIds = $topContenders->pluck('id')->all();
+        $mode = $topVotes > 0 ? 'tie' : 'no_votes';
+
+        DB::transaction(function () use ($round, $team, $contenderIds) {
+            // Remove eliminated/taken suggestions so only the active runoff contenders remain
+            TeamSuggestion::where('round_id', $round->id)
+                ->where('player_id', $team->id)
+                ->whereNotIn('id', $contenderIds)
+                ->delete();
+
+            // Clear votes on the remaining contenders so everyone casts a decisive runoff vote
+            TeamSuggestionVote::where('round_id', $round->id)
+                ->whereIn('team_suggestion_id', $contenderIds)
+                ->delete();
+        });
+
+        Cache::put(self::runoffCacheKey($round->id, $team->id), $mode, now()->addMinutes(10));
+        safe_broadcast(new TeamHuddleUpdated($game, $team->id));
+
+        return ['action' => 'runoff', 'mode' => $mode];
     }
 
     /**
@@ -393,6 +439,7 @@ class TeamHuddleService
                 'canUse' => $team->canUseDouble(),
             ],
             'suggestions' => $suggestions,
+            'runoffMode' => self::getRunoffMode($round->id, $team->id),
         ];
     }
 }

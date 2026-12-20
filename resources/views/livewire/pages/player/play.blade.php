@@ -1411,15 +1411,22 @@ new #[Layout('components.layouts.player')] class extends Component {
 
                             @elseif($isTeamMode && $huddleState)
                                 <!-- Private Team Huddle -->
-                                <div class="flex-1 fx-card p-4 sm:p-5 flex flex-col gap-4 {{ $isMyTurn ? 'border-signal/60' : '' }}">
+                                @php $runoffMode = $huddleState['runoffMode'] ?? null; @endphp
+                                <div class="flex-1 fx-card p-4 sm:p-5 flex flex-col gap-4 {{ $runoffMode ? 'border-gold/75' : ($isMyTurn ? 'border-signal/60' : '') }}">
                                     <div class="flex items-center justify-between gap-2">
                                         <div>
-                                            <span class="fx-kicker text-signal">Private Team Huddle</span>
+                                            <span class="fx-kicker {{ $runoffMode ? '!text-gold' : 'text-signal' }}">
+                                                {{ $runoffMode === 'tie' ? 'Tiebreaker Runoff' : ($runoffMode === 'no_votes' ? 'Vote Required' : 'Private Team Huddle') }}
+                                            </span>
                                             <p class="text-xs text-slate-400 mt-0.5">
-                                                @if($isMyTurn)
-                                                    First answer to hit <strong class="text-white">{{ $huddleState['majorityNeeded'] }}/{{ $huddleState['memberCount'] }}</strong> votes locks in!
+                                                @if($runoffMode === 'tie')
+                                                    It's a tie! Tap one of the tied answers below to break it (<strong class="text-gold">{{ $huddleState['majorityNeeded'] }}/{{ $huddleState['memberCount'] }}</strong> locks immediately).
+                                                @elseif($runoffMode === 'no_votes')
+                                                    No votes were cast — tap an answer below to vote!
+                                                @elseif($isMyTurn)
+                                                    Pitch ideas (starts at 0 votes) &amp; tap one to vote — <strong class="text-white">{{ $huddleState['majorityNeeded'] }}/{{ $huddleState['memberCount'] }}</strong> locks in!
                                                 @else
-                                                    Pre-pitch &amp; vote while waiting — locks once your turn starts
+                                                    Pre-pitch &amp; tap to vote while waiting — locks once your turn starts
                                                 @endif
                                             </p>
                                         </div>
@@ -1428,7 +1435,20 @@ new #[Layout('components.layouts.player')] class extends Component {
                                         </span>
                                     </div>
 
-                                    <!-- Pitch Form + Answer Confidence -->
+                                    @if($runoffMode)
+                                        <div class="rounded-lg border border-gold/55 bg-gold/10 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                                            <div class="text-xs sm:text-sm font-bold text-gold">
+                                                @if($runoffMode === 'tie')
+                                                    ⚡ Tiebreaker Vote — Pick the winning answer before the 15s clock expires!
+                                                @else
+                                                    ⚡ Vote Required — Tap a pitched answer below before the 15s clock expires!
+                                                @endif
+                                            </div>
+                                        </div>
+                                    @endif
+
+                                    <!-- Pitch Form + Answer Confidence (hidden during a tiebreaker runoff so everyone votes on the tied contenders) -->
+                                    @if($runoffMode !== 'tie')
                                     <div class="space-y-2.5 pb-3.5 border-b border-white/10">
                                         <div class="flex gap-2">
                                             <input type="text"
@@ -1468,13 +1488,16 @@ new #[Layout('components.layouts.player')] class extends Component {
                                             <p class="text-xs font-semibold text-friction">{{ $huddleError }}</p>
                                         @endif
                                     </div>
+                                    @elseif($huddleError)
+                                        <p class="text-xs font-semibold text-friction">{{ $huddleError }}</p>
+                                    @endif
 
                                     <!-- Suggestions Voting List -->
                                     <div class="space-y-2 flex-1">
                                         @if(empty($huddleState['suggestions']))
                                             <div class="py-6 px-4 rounded-lg border border-dashed border-white/15 bg-canvas/40 text-center">
                                                 <p class="text-sm font-semibold text-slate-300">No suggestions yet</p>
-                                                <p class="text-xs text-slate-400 mt-1">Pitch an answer above — teammates can tap to vote for it.</p>
+                                                <p class="text-xs text-slate-400 mt-1">Pitch an answer above (starts at 0 votes) — everyone taps to vote.</p>
                                             </div>
                                         @else
                                             @foreach($huddleState['suggestions'] as $s)
@@ -1500,6 +1523,8 @@ new #[Layout('components.layouts.player')] class extends Component {
                                                             </div>
                                                             @if($s['voted_by_me'] && !$s['is_taken'])
                                                                 <span class="block text-[11px] font-semibold text-signal">✓ Your current vote</span>
+                                                            @elseif(!$s['is_taken'])
+                                                                <span class="block text-[11px] text-slate-400">Tap to vote for this answer</span>
                                                             @endif
                                                         </div>
                                                         <div class="shrink-0 text-right">

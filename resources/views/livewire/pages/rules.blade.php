@@ -84,7 +84,7 @@ new #[Layout('components.layouts.app')] #[Title('Rules')] class extends Componen
                 <div class="bg-canvas/70 border border-white/10 rounded-lg p-3.5 space-y-1">
                     <p class="font-bold text-white">Team Huddle <span class="text-xs font-normal text-slate-400">· Every player has a device</span></p>
                     <p class="text-xs text-slate-300 leading-relaxed">
-                        Every teammate joins on their own browser. Privately signal <strong class="text-white">Round Confidence</strong> &amp; vote <strong class="text-gold">2×</strong> during Intro, then pitch answers with <strong class="text-white">Answer Confidence</strong> and vote — strict majority locks the team's pick.
+                        Every teammate joins on their own browser. Privately signal <strong class="text-white">Round Confidence</strong> &amp; vote <strong class="text-gold">2×</strong> during Intro, then pitch ideas (starting at 0 votes) and tap to vote — strict majority locks immediately, and ties trigger a <strong class="text-gold">15s runoff vote</strong>.
                     </p>
                 </div>
                 <div class="bg-canvas/70 border border-white/10 rounded-lg p-3.5 space-y-1">

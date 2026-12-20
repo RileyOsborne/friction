@@ -658,11 +658,34 @@ class GameStateMachine
 
         $timedOutPlayer = $turnInfo['currentPlayer'];
 
-        // Team mode: auto-lock the highest-voted pitched suggestion before falling back to Timed Out
+        // Team mode: lock unique vote leader, force 15s tiebreaker runoff on ties/0-votes,
+        // or fall back to null (No Answer Provided) only if no valid pitches exist
         if ($this->game->isTeamMode()) {
-            $topSuggestion = $this->teamHuddle->resolveTopSuggestionForTimeout($this, $round, $timedOutPlayer);
-            if ($topSuggestion !== null) {
-                $this->submitPlayerAnswer($timedOutPlayer->id, $topSuggestion, null);
+            $expectedStart = $this->game->timer_started_at;
+            $outcome = $this->teamHuddle->resolveTimeoutOutcome($this, $round, $timedOutPlayer);
+
+            if ($outcome['action'] === 'lock' && !empty($outcome['text'])) {
+                $this->submitPlayerAnswer($timedOutPlayer->id, $outcome['text'], null);
+                $this->broadcast();
+                return true;
+            }
+
+            if ($outcome['action'] === 'runoff') {
+                $runoffSeconds = min($turnInfo['turnDuration'], TeamHuddleService::RUNOFF_SECONDS);
+                $newStart = now()->subSeconds(max(0, $turnInfo['turnDuration'] - $runoffSeconds));
+
+                $updated = Game::where('id', $this->game->id)
+                    ->where('timer_started_at', $expectedStart)
+                    ->update([
+                        'timer_running' => true,
+                        'timer_started_at' => $newStart,
+                    ]);
+
+                if ($updated === 0) {
+                    return false;
+                }
+
+                $this->refresh();
                 $this->broadcast();
                 return true;
             }
@@ -722,6 +745,9 @@ class GameStateMachine
         $effectiveDouble = $useDouble === null
             ? $introLockedDouble
             : ($useDouble || $introLockedDouble);
+
+        // Clear any active team tiebreaker runoff state once an answer is recorded
+        TeamHuddleService::clearRunoffMode($round->id, $playerId);
 
         // Delete any existing answer for this player in this round
         \App\Models\PlayerAnswer::where('round_id', $round->id)
