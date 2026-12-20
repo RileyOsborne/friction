@@ -255,6 +255,10 @@ new #[Layout('components.layouts.player')] class extends Component {
     #[On('echo:game.{gameId},.state.updated')]
     public function handleStateUpdate(array $data): void
     {
+        $prevRound = $this->currentRoundNumber;
+        $prevStatus = $this->roundStatus;
+        $prevTurnPlayerId = $this->currentTurnPlayerId;
+
         // Update local state from broadcast (single source of truth)
         $this->gameStatus = $data['gameStatus'] ?? $this->gameStatus;
         $this->currentRoundNumber = $data['currentRound'] ?? $this->currentRoundNumber;
@@ -272,8 +276,11 @@ new #[Layout('components.layouts.player')] class extends Component {
         $this->currentTurnIndex = $data['currentTurnIndex'] ?? null;
         $this->timerMode = $data['timerMode'] ?? null;
         $this->allAnswered = $data['allAnswered'] ?? false;
-        $this->submitError = null;
-        $this->huddleError = null;
+
+        if ($prevRound !== $this->currentRoundNumber || $prevStatus !== $this->roundStatus || $prevTurnPlayerId !== $this->currentTurnPlayerId) {
+            $this->submitError = null;
+            $this->huddleError = null;
+        }
 
         if ($this->gameStatus === 'playing') {
             $this->wasInActiveGame = true;
@@ -499,6 +506,7 @@ new #[Layout('components.layouts.player')] class extends Component {
         );
 
         if (!$result['ok']) {
+            $this->loadCurrentState();
             $this->huddleError = $result['error'];
             return;
         }
@@ -532,6 +540,7 @@ new #[Layout('components.layouts.player')] class extends Component {
         );
 
         if (!$result['ok']) {
+            $this->loadCurrentState();
             $this->huddleError = $result['error'];
             return;
         }
@@ -617,7 +626,11 @@ new #[Layout('components.layouts.player')] class extends Component {
             }
 
             if (!$this->game->allowsDuplicates() && $stateMachine->isDuplicateSubmission($currentRound, $answerToSubmit, $this->player->id)) {
-                $this->submitError = 'That answer was already taken — try another!';
+                $freshSeconds = $stateMachine->refreshTurnTimerOnDuplicate();
+                $this->loadCurrentState();
+                $this->submitError = $freshSeconds > 0
+                    ? "That answer was already taken — you have a fresh {$freshSeconds}s to enter a new answer!"
+                    : 'That answer was already taken — enter a new answer!';
                 return;
             }
 
@@ -723,7 +736,7 @@ new #[Layout('components.layouts.player')] class extends Component {
             $roundAnswers = PlayerAnswer::where('round_id', $currentRound->id)->get(['player_id', 'was_doubled', 'input_text']);
             $submittedPlayerIds = $roundAnswers->pluck('player_id')->all();
             $timedOutPlayerIds = $roundAnswers
-                ->filter(fn ($a) => $a->input_text === 'Timed Out')
+                ->filter(fn ($a) => $a->input_text === null || trim((string) $a->input_text) === '' || $a->input_text === 'Timed Out')
                 ->pluck('player_id')
                 ->all();
             $mine = $roundAnswers->firstWhere('player_id', $this->player->id);
@@ -1136,6 +1149,13 @@ new #[Layout('components.layouts.player')] class extends Component {
                         </div>
                     </div>
 
+                    <div class="fx-subcard p-3.5 sm:p-4 border-signal/30 bg-signal/[0.06] flex items-start gap-2.5">
+                        <span class="fx-badge bg-signal/15 text-signal border border-signal/35 shrink-0 mt-0.5">Smart Match</span>
+                        <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                            <strong class="text-white">Minor typos are matched automatically</strong> — and the Game Master can override any match if it's clear you meant an answer on the list.
+                        </p>
+                    </div>
+
                     <p class="text-center fx-kicker pt-2">Round 1 starting shortly...</p>
                 </div>
 
@@ -1363,11 +1383,11 @@ new #[Layout('components.layouts.player')] class extends Component {
                         <!-- Answer Input / Team Huddle / Submitted State -->
                         <div class="md:col-span-7 flex flex-col">
                             @if($hasSubmitted)
-                                @php $didTimeOut = $submittedAnswer === 'Timed Out'; @endphp
+                                @php $didTimeOut = $submittedAnswer === null || trim((string) $submittedAnswer) === '' || $submittedAnswer === 'Timed Out'; @endphp
                                 <div class="flex-1 rounded-lg p-6 text-center flex flex-col items-center justify-center space-y-2.5 border {{ $didTimeOut ? 'bg-[#2a1219] border-friction/55' : 'bg-safe/10 border-safe/40' }}">
                                     <div class="flex items-center justify-center gap-2">
                                         @if($didTimeOut)
-                                            <span class="fx-badge bg-friction text-white">⏱ Timed Out</span>
+                                            <span class="fx-badge bg-friction text-white">No Answer</span>
                                         @else
                                             <span class="fx-badge bg-safe text-canvas">✓ {{ $isTeamMode ? 'Team Locked In' : 'Locked In' }}</span>
                                         @endif
@@ -1376,7 +1396,7 @@ new #[Layout('components.layouts.player')] class extends Component {
                                         @endif
                                     </div>
                                     <p class="text-2xl sm:text-3xl font-extrabold text-white break-words">
-                                        {{ $didTimeOut ? 'No Answer Submitted' : '"' . $submittedAnswer . '"' }}
+                                        {{ $didTimeOut ? 'No Answer Provided' : '"' . $submittedAnswer . '"' }}
                                     </p>
                                     <p class="text-xs sm:text-sm text-slate-400">
                                         @if($didTimeOut)
@@ -1585,7 +1605,7 @@ new #[Layout('components.layouts.player')] class extends Component {
                                             </span>
                                         </div>
                                         @if($isTimedOut)
-                                            <span class="fx-tabular text-[10px] font-bold uppercase text-friction shrink-0">⏱ Timed Out</span>
+                                            <span class="fx-tabular text-[10px] font-bold uppercase text-friction shrink-0">No Answer</span>
                                         @elseif($isLocked)
                                             <span class="fx-tabular text-[10px] font-bold uppercase text-safe shrink-0">✓ Locked</span>
                                         @elseif($isBlindMode)
@@ -1619,10 +1639,10 @@ new #[Layout('components.layouts.player')] class extends Component {
 
                     <div class="fx-card p-6 w-full max-w-md space-y-2">
                         <p class="fx-kicker">{{ $isTeamMode ? "Your Team's Answer" : 'Your Answer' }}</p>
-                        @if($submittedAnswer)
+                        @if($submittedAnswer !== null && trim((string) $submittedAnswer) !== '' && $submittedAnswer !== 'Timed Out')
                             <div class="text-2xl font-extrabold text-white break-words">"{{ $submittedAnswer }}"</div>
                         @else
-                            <p class="text-base text-slate-500">No answer submitted</p>
+                            <p class="text-base italic text-slate-400">No Answer Provided</p>
                         @endif
                     </div>
 

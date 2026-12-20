@@ -127,11 +127,13 @@ new class extends Component {
 
         $playerAnswerMap = [];
         foreach ($this->currentRound->playerAnswers as $pa) {
-            if (empty($this->playerAnswers[$pa->player_id])) {
+            $isUnanswered = $pa->input_text === null || trim((string) $pa->input_text) === '' || $pa->input_text === 'Timed Out';
+            if (empty($this->playerAnswers[$pa->player_id]) && !$isUnanswered) {
                 $this->playerAnswers[$pa->player_id] = $pa->input_text ?? '';
             }
             $playerAnswerMap[$pa->player_id] = [
-                'raw_text' => $pa->input_text ?? '',
+                'raw_text' => $isUnanswered ? '' : (string) $pa->input_text,
+                'is_unanswered' => $isUnanswered,
                 'answer_id' => $pa->answer_id,
                 'answer' => $pa->answer,
                 'is_on_list' => $pa->answer_id !== null,
@@ -238,9 +240,9 @@ new class extends Component {
                             <span class="fx-tabular text-[10px] font-bold uppercase {{ $existingAnswer['is_friction'] ? 'text-friction' : 'text-safe' }}">
                                 #{{ $existingAnswer['answer']->position }} · {{ $existingAnswer['points'] > 0 ? '+' : '' }}{{ $existingAnswer['points'] }}@if($existingAnswer['was_doubled']) (2×)@endif
                             </span>
-                        @elseif($existingAnswer['raw_text'] === 'Timed Out')
+                        @elseif($existingAnswer['is_unanswered'])
                             <span class="fx-tabular text-[10px] font-bold uppercase text-friction">
-                                ⏱ Timed Out · {{ $existingAnswer['points'] }}
+                                No Answer Provided · {{ $existingAnswer['points'] }}@if($existingAnswer['was_doubled']) (2×)@endif
                             </span>
                         @else
                             <span class="fx-tabular text-[10px] font-bold uppercase text-slate-400">
@@ -258,7 +260,7 @@ new class extends Component {
                         <input type="text"
                                wire:model="playerAnswers.{{ $player->id }}"
                                @keydown.enter="$wire.submitPlayerAnswer('{{ $player->id }}')"
-                               placeholder="Raw answer..."
+                               placeholder="{{ ($existingAnswer['is_unanswered'] ?? false) ? 'No answer provided...' : 'Raw answer...' }}"
                                class="fx-input !py-1.5 !px-2.5 text-sm">
                     </div>
 

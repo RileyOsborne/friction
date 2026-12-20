@@ -121,7 +121,7 @@ class GameModesTest extends TestCase
             ->set('answerText', 'france')
             ->call('submitAnswer')
             ->assertSet('hasSubmitted', false)
-            ->assertSet('submitError', 'That answer was already taken — try another!');
+            ->assertSet('submitError', 'That answer was already taken — you have a fresh 15s to enter a new answer!');
 
         $this->assertDatabaseMissing('player_answers', [
             'round_id' => $round->id,
@@ -178,14 +178,14 @@ class GameModesTest extends TestCase
             $this->assertTrue($ca['hidden']);
         }
 
-        // Expire the shared timer -> Player 3 automatically receives Timed Out (-3)
+        // Expire the shared timer -> Player 3 automatically receives null input_text (No Answer Provided, -3)
         $game->update(['timer_started_at' => now()->subSeconds(60)]);
         $sm->refresh();
         $this->assertTrue($sm->checkAndHandleTimeout());
 
         $p3Answer = PlayerAnswer::where('round_id', $round->id)->where('player_id', $p3->id)->first();
         $this->assertNotNull($p3Answer);
-        $this->assertSame('Timed Out', $p3Answer->input_text);
+        $this->assertNull($p3Answer->input_text);
         $this->assertSame(-3, $p3Answer->points_awarded);
     }
 
@@ -488,5 +488,161 @@ class GameModesTest extends TestCase
 
         $onlyPicked = array_values($component->get('roundCategories'));
         $this->assertEqualsCanonicalizing([$cXmas->id, $cSci->id], $onlyPicked);
+    }
+
+    public function test_fuzzy_duplicate_collision_blocks_answer_and_grants_fresh_turn_timer(): void
+    {
+        Event::fake();
+
+        $user = User::factory()->create();
+        $category = Category::factory()->create(['user_id' => $user->id, 'title' => 'Famous Paintings']);
+        Answer::create([
+            'category_id' => $category->id,
+            'position' => 1,
+            'text' => 'The Starry Night',
+            'display_text' => 'The Starry Night',
+            'points' => 1,
+            'is_friction' => false,
+        ]);
+        Answer::create([
+            'category_id' => $category->id,
+            'position' => 2,
+            'text' => 'Mona Lisa',
+            'display_text' => 'Mona Lisa',
+            'points' => 2,
+            'is_friction' => false,
+        ]);
+
+        $game = Game::factory()->create([
+            'user_id' => $user->id,
+            'mode' => Game::MODE_CLASSIC,
+            'status' => 'playing',
+            'show_rules' => false,
+            'current_round' => 1,
+            'total_rounds' => 1,
+            'thinking_time' => 60,
+            'turn_time' => 15,
+            'join_code' => 'STAR01',
+        ]);
+
+        $p1 = Player::factory()->create(['game_id' => $game->id, 'name' => 'Wife', 'position' => 1, 'color' => '#38BDF8']);
+        $p2 = Player::factory()->create(['game_id' => $game->id, 'name' => 'Riley', 'position' => 2, 'color' => '#F43F5E']);
+
+        $round = Round::factory()->create([
+            'game_id' => $game->id,
+            'category_id' => $category->id,
+            'round_number' => 1,
+            'status' => RoundStatus::Collecting->value,
+        ]);
+
+        $sm = new GameStateMachine($game);
+        $sm->submitPlayerAnswer($p1->id, 'Starry Night');
+
+        // Simulate 12 seconds already elapsed on Player 2's 15s turn
+        $oldStart = now()->subSeconds(12);
+        $game->update([
+            'timer_running' => true,
+            'timer_started_at' => $oldStart,
+        ]);
+
+        // Fuzzy typo "starey nught" must be detected as duplicate of "The Starry Night"
+        $this->assertTrue($sm->isDuplicateSubmission($round, 'starey nught', $p2->id));
+
+        // Player 2 submits via Livewire Play screen -> rejected AND timer resets to fresh 15s
+        $p2Token = 'p2-session-token';
+        \App\Models\PlayerSession::create([
+            'game_id' => $game->id,
+            'player_id' => $p2->id,
+            'session_token' => $p2Token,
+            'last_seen_at' => now(),
+        ]);
+
+        session(['player_token' => $p2Token, 'player_id' => $p2->id]);
+
+        Volt::test('pages.player.play', ['game' => $game])
+            ->set('answerText', 'starey nught')
+            ->call('submitAnswer')
+            ->assertSet('hasSubmitted', false)
+            ->assertSet('submitError', 'That answer was already taken — you have a fresh 15s to enter a new answer!')
+            ->assertSee('fresh 15s');
+
+        $game->refresh();
+        $this->assertTrue($game->timer_started_at->timestamp > $oldStart->timestamp);
+        $this->assertSame(0, PlayerAnswer::where('round_id', $round->id)->where('player_id', $p2->id)->count());
+    }
+
+    public function test_classic_collecting_hides_raw_answers_on_presentation_and_shows_no_answer_for_null(): void
+    {
+        Event::fake();
+
+        $user = User::factory()->create();
+        $category = $this->createCategoryWithAnswers();
+
+        $game = Game::factory()->create([
+            'user_id' => $user->id,
+            'mode' => Game::MODE_CLASSIC,
+            'status' => 'playing',
+            'current_round' => 1,
+            'total_rounds' => 1,
+            'thinking_time' => 30,
+            'turn_time' => 15,
+            'not_on_list_penalty' => -3,
+            'join_code' => 'HIDE01',
+        ]);
+
+        $p1 = Player::factory()->create(['game_id' => $game->id, 'name' => 'Alice', 'position' => 1]);
+        $p2 = Player::factory()->create(['game_id' => $game->id, 'name' => 'Bob', 'position' => 2]);
+
+        $round = Round::factory()->create([
+            'game_id' => $game->id,
+            'category_id' => $category->id,
+            'round_number' => 1,
+            'status' => RoundStatus::Collecting->value,
+        ]);
+
+        $sm = new GameStateMachine($game);
+        $sm->submitPlayerAnswer($p1->id, 'typpo answeer');
+
+        // Timeout Bob -> stored as null input_text
+        $game->update(['timer_running' => true, 'timer_started_at' => now()->subSeconds(20)]);
+        $sm->refresh();
+        $this->assertTrue($sm->checkAndHandleTimeout());
+
+        // During Collecting, presentation DTO MUST hide raw answerText in Classic mode too
+        $collectingDto = $sm->buildState();
+        $aliceCollected = collect($collectingDto['collectedAnswers'])->firstWhere('playerId', $p1->id);
+        $bobCollected = collect($collectingDto['collectedAnswers'])->firstWhere('playerId', $p2->id);
+
+        $this->assertNull($aliceCollected['answerText']);
+        $this->assertTrue($aliceCollected['hidden']);
+        $this->assertFalse($aliceCollected['noAnswer']);
+
+        $this->assertNull($bobCollected['answerText']);
+        $this->assertTrue($bobCollected['hidden']);
+        $this->assertTrue($bobCollected['noAnswer']);
+        $this->assertSame([], $collectingDto['offListAnswers']);
+
+        // During Reveal, Off-List answers expose Alice's raw text and Bob's null/noAnswer flag
+        $sm->startRevealing();
+        $revealDto = $sm->buildState();
+        $aliceOff = collect($revealDto['offListAnswers'])->firstWhere('playerId', $p1->id);
+        $bobOff = collect($revealDto['offListAnswers'])->firstWhere('playerId', $p2->id);
+
+        $this->assertSame('typpo answeer', $aliceOff['answerText']);
+        $this->assertFalse($aliceOff['noAnswer']);
+        $this->assertNull($bobOff['answerText']);
+        $this->assertTrue($bobOff['noAnswer']);
+
+        // Rules & Presentation both communicate Smart Matching & GM override
+        $this->get('/rules')
+            ->assertOk()
+            ->assertSee('Smart Matching')
+            ->assertSee('Game Master can override');
+
+        $this->get('/present/' . $game->join_code)
+            ->assertOk()
+            ->assertSee('Smart Matching')
+            ->assertSee('Game Master can override')
+            ->assertSee('lastRevealFingerprint');
     }
 }

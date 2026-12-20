@@ -62,7 +62,7 @@ class GameStateDTO
         $hasFrictionAnswers = false;
         $maxAnswerPosition = 0;
 
-        $isBlindCollecting = $game->isBlindMode() && $round && $round->status === 'collecting';
+        $isCollecting = $round && $round->status === 'collecting';
 
         if ($round) {
             $categoryTitle = $round->category->title;
@@ -103,21 +103,25 @@ class GameStateDTO
             }
 
             foreach ($round->playerAnswers as $pa) {
+                $isUnanswered = $pa->input_text === null || trim((string) $pa->input_text) === '' || $pa->input_text === 'Timed Out';
+
                 $collectedAnswers[] = [
                     'playerId' => $pa->player_id,
                     'playerName' => $pa->player->name,
                     'playerColor' => $pa->player->color,
-                    'answerText' => $isBlindCollecting ? null : ($pa->input_text ?? ($pa->answer->text ?? 'Not on list')),
-                    'hidden' => $isBlindCollecting,
+                    'answerText' => $isCollecting ? null : ($isUnanswered ? null : $pa->input_text),
+                    'hidden' => $isCollecting,
+                    'noAnswer' => $isUnanswered,
                     'doubled' => (bool) $pa->was_doubled,
                 ];
 
-                if ($pa->answer_id === null && !$isBlindCollecting) {
+                if ($pa->answer_id === null && !$isCollecting) {
                     $offListAnswers[] = [
                         'playerId' => $pa->player_id,
                         'playerName' => $pa->player->name,
                         'playerColor' => $pa->player->color,
-                        'answerText' => $pa->input_text ?: 'No Answer',
+                        'answerText' => $isUnanswered ? null : $pa->input_text,
+                        'noAnswer' => $isUnanswered,
                         'doubled' => (bool) $pa->was_doubled,
                         'points' => (int) $pa->points_awarded,
                     ];

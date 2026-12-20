@@ -141,10 +141,10 @@ class GameStateMachineTest extends TestCase
         $sm = new GameStateMachine($game);
         $this->assertTrue($sm->checkAndHandleTimeout());
 
-        // Player 1 recorded as Timed Out with -3 penalty
+        // Player 1 recorded with null input_text (No Answer Provided) and -3 penalty
         $pa1 = PlayerAnswer::where('round_id', $round->id)->where('player_id', $player1->id)->first();
         $this->assertNotNull($pa1);
-        $this->assertEquals('Timed Out', $pa1->input_text);
+        $this->assertNull($pa1->input_text);
         $this->assertEquals(-3, $pa1->points_awarded);
         $this->assertEquals(-3, $player1->refresh()->total_score);
 
@@ -257,9 +257,10 @@ class GameStateMachineTest extends TestCase
         $this->assertEquals(6, $pa->points_awarded);
         $this->assertEquals(6, $player->refresh()->total_score);
 
-        // Broadcast payload keeps raw input_text and omits match-status leak
+        // Broadcast payload hides raw answerText on presentation during Collecting and omits match-status leak
         $state = $stateMachine->buildState();
-        $this->assertEquals('US', $state['collectedAnswers'][0]['answerText']);
+        $this->assertNull($state['collectedAnswers'][0]['answerText']);
+        $this->assertTrue($state['collectedAnswers'][0]['hidden']);
         $this->assertArrayNotHasKey('isOnList', $state['collectedAnswers'][0]);
 
         // GM can also override back to Off List

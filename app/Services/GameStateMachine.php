@@ -211,7 +211,8 @@ class GameStateMachine
     }
 
     /**
-     * Check whether an answer text duplicates a submission already recorded in this round.
+     * Check whether an answer text duplicates a submission already recorded in this round
+     * (either matching normalized raw text OR fuzzy-matching the same list answer).
      */
     public function isDuplicateSubmission(Round $round, string $answerText, ?string $excludePlayerId = null): bool
     {
@@ -220,17 +221,53 @@ class GameStateMachine
             return false;
         }
 
+        $round->loadMissing('category.answers');
+        $matchedAnswer = $this->matcher->match($answerText, $round->category->answers);
+
         $existing = \App\Models\PlayerAnswer::where('round_id', $round->id)
             ->when($excludePlayerId, fn ($q) => $q->where('player_id', '!=', $excludePlayerId))
-            ->get(['input_text']);
+            ->get(['input_text', 'answer_id']);
 
         foreach ($existing as $pa) {
-            if ($pa->input_text && $pa->input_text !== 'Timed Out' && $this->matcher->normalize($pa->input_text) === $normalized) {
+            if ($matchedAnswer !== null && $pa->answer_id !== null && $pa->answer_id === $matchedAnswer->id) {
+                return true;
+            }
+
+            if ($pa->input_text !== null && trim($pa->input_text) !== '' && $pa->input_text !== 'Timed Out'
+                && $this->matcher->normalize($pa->input_text) === $normalized) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * Reset the active turn's countdown when a player's submission collides with an
+     * opponent's already-taken answer, giving them a fresh turn timer (15s default).
+     * Returns the fresh duration in seconds (0 if untimed).
+     */
+    public function refreshTurnTimerOnDuplicate(): int
+    {
+        $this->refresh();
+        $turnInfo = $this->getCurrentTurnInfo();
+
+        if ($turnInfo['allAnswered'] || $turnInfo['timerMode'] !== 'countdown' || $turnInfo['turnDuration'] <= 0) {
+            return 0;
+        }
+
+        if (!$this->game->timer_running) {
+            return 0;
+        }
+
+        $this->game->update([
+            'timer_running' => true,
+            'timer_started_at' => now(),
+        ]);
+        $this->refresh();
+        $this->broadcast();
+
+        return (int) $turnInfo['turnDuration'];
     }
 
     /**
@@ -593,7 +630,7 @@ class GameStateMachine
                         'round_id' => $round->id,
                         'player_id' => $player->id,
                         'answer_id' => null,
-                        'input_text' => 'Timed Out',
+                        'input_text' => null,
                         'points_awarded' => $penalty,
                         'was_doubled' => $wasDoubled,
                         'answer_order' => $nextOrder++,
@@ -648,7 +685,7 @@ class GameStateMachine
                 'round_id' => $round->id,
                 'player_id' => $timedOutPlayer->id,
                 'answer_id' => null,
-                'input_text' => 'Timed Out',
+                'input_text' => null,
                 'points_awarded' => $penalty,
                 'was_doubled' => $wasDoubled,
                 'answer_order' => $nextOrder,

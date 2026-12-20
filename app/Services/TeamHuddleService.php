@@ -147,7 +147,14 @@ class TeamHuddleService
         }
 
         if (!$game->allowsDuplicates() && $stateMachine->isDuplicateSubmission($round, $text, $team->id)) {
-            return ['ok' => false, 'locked' => false, 'error' => 'That answer was already taken by another team.'];
+            $turnInfo = $stateMachine->getCurrentTurnInfo();
+            $freshSeconds = (($turnInfo['currentPlayer']?->id ?? null) === $team->id)
+                ? $stateMachine->refreshTurnTimerOnDuplicate()
+                : 0;
+            $message = $freshSeconds > 0
+                ? "That answer was already taken by another team — fresh {$freshSeconds}s on the clock!"
+                : 'That answer was already taken by another team — try another!';
+            return ['ok' => false, 'locked' => false, 'error' => $message];
         }
 
         if (!in_array($confidence, ['guess', 'confident', 'certain'], true)) {
@@ -227,7 +234,14 @@ class TeamHuddleService
         }
 
         if (!$game->allowsDuplicates() && $stateMachine->isDuplicateSubmission($round, $suggestion->text, $team->id)) {
-            return ['ok' => false, 'locked' => false, 'error' => 'Another team already took that answer — pick a different one!'];
+            $turnInfo = $stateMachine->getCurrentTurnInfo();
+            $freshSeconds = (($turnInfo['currentPlayer']?->id ?? null) === $team->id)
+                ? $stateMachine->refreshTurnTimerOnDuplicate()
+                : 0;
+            $message = $freshSeconds > 0
+                ? "Another team already took that answer — fresh {$freshSeconds}s to pick another!"
+                : 'Another team already took that answer — pick a different one!';
+            return ['ok' => false, 'locked' => false, 'error' => $message];
         }
 
         TeamSuggestionVote::updateOrCreate(

@@ -63,10 +63,12 @@ new class extends Component {
 
         $playerAnswerMap = [];
         foreach ($this->currentRound->playerAnswers as $pa) {
+            $isUnanswered = $pa->input_text === null || trim((string) $pa->input_text) === '' || $pa->input_text === 'Timed Out';
             $playerAnswerMap[$pa->player_id] = [
                 'answer' => $pa->answer,
                 'answer_id' => $pa->answer_id,
-                'raw_text' => $pa->input_text ?? '',
+                'raw_text' => $isUnanswered ? '' : (string) $pa->input_text,
+                'is_unanswered' => $isUnanswered,
                 'points' => $pa->points_awarded,
                 'was_doubled' => (bool) $pa->was_doubled,
             ];
@@ -202,8 +204,12 @@ new class extends Component {
                                     {{ $pa['points'] > 0 ? '+' : '' }}{{ $pa['points'] }} pts
                                 </span>
                             </div>
-                            <div class="text-xs text-slate-300 truncate" title="{{ $pa['raw_text'] }}">
-                                &ldquo;{{ $pa['raw_text'] ?: 'No Answer' }}&rdquo;
+                            <div class="text-xs text-slate-300 truncate" title="{{ $pa['is_unanswered'] ? 'No Answer Provided' : $pa['raw_text'] }}">
+                                @if($pa['is_unanswered'])
+                                    <span class="italic text-slate-400">No Answer Provided</span>
+                                @else
+                                    &ldquo;{{ $pa['raw_text'] }}&rdquo;
+                                @endif
                             </div>
                             <x-fx-select
                                 :options="$matchSelectOptions"

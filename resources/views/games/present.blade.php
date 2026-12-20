@@ -26,7 +26,7 @@
         <!-- Main Viewport Stage (scales cleanly from 768p -> 1080p -> 2K -> 4K) -->
         <div class="flex-1 min-h-0 flex items-center justify-center">
             <!-- Rules Slide -->
-            <div id="slide-rules" class="hidden w-full max-w-[96rem] mx-auto animate-fade-in space-y-[1.4rem]">
+            <div id="slide-rules" class="hidden w-full max-w-[96rem] mx-auto animate-fade-in space-y-[1.15rem]">
                 <div class="flex items-center justify-between gap-[2rem]">
                     <div class="text-left">
                         <p class="fx-kicker !text-[0.85rem] mb-[0.35rem]">Match Briefing</p>
@@ -52,8 +52,8 @@
                     @endif
                 </div>
 
-                <div class="fx-card p-[1.8rem]">
-                    <p class="text-[1.45rem] text-slate-200 leading-relaxed text-center">
+                <div class="fx-card p-[1.45rem]">
+                    <p class="text-[1.4rem] text-slate-200 leading-relaxed text-center">
                         Name items from a <strong class="text-white">Top {{ $game->top_answers_count }}</strong> list.
                         Aim <strong class="text-safe">closer to #{{ $game->top_answers_count }}</strong> than #1 — higher positions earn more points, while #{{ $game->top_answers_count + 1 }}–#{{ $game->max_answers_per_category }} trigger <strong class="text-friction">Friction</strong>.
                         @if($game->isBlindMode())
@@ -68,7 +68,7 @@
 
                 <x-rules-display :game="$game" :presentation="true" />
 
-                <div class="fx-card p-[1.6rem]">
+                <div class="fx-card p-[1.35rem]">
                     <div class="flex items-center justify-between mb-[1rem]">
                         <span class="fx-kicker !text-[0.8rem] text-signal">Example Round</span>
                         <span class="text-[1.05rem] text-slate-300 font-semibold">"Top {{ $game->top_answers_count }} Countries by Aerospace Parts Development"</span>
@@ -171,6 +171,10 @@
 
                 <!-- Collected Answers Grid (grows from center for any player count) -->
                 <div id="collected-answers" class="flex flex-wrap justify-center items-stretch gap-[1rem] mx-auto w-full max-w-[108rem]"></div>
+
+                <p class="text-center text-[0.95rem] text-slate-400">
+                    <span class="text-signal font-semibold">Smart Matching:</span> Minor typos are matched automatically — and the Game Master can override any match.
+                </p>
             </div>
 
             <!-- Reveal Slide (Top 10 + Friction Zone — zero green/player color clash, matte tiles) -->
@@ -381,24 +385,33 @@
                             ])->values()->toArray(),
                     ])->values()->toArray()
                 : [],
-            'collectedAnswers' => $currentRound?->playerAnswers->map(fn($pa) => [
-                'playerId' => $pa->player_id,
-                'playerName' => $pa->player->name,
-                'playerColor' => $pa->player->color,
-                'answerText' => ($game->isBlindMode() && $currentRound->status === 'collecting') ? null : $pa->input_text,
-                'hidden' => ($game->isBlindMode() && $currentRound->status === 'collecting'),
-                'submitted' => true,
-            ])->values()->toArray(),
-            'offListAnswers' => $currentRound?->playerAnswers
-                ->filter(fn($pa) => $pa->answer_id === null && !($game->isBlindMode() && $currentRound->status === 'collecting'))
-                ->map(fn($pa) => [
+            'collectedAnswers' => $currentRound?->playerAnswers->map(function($pa) use ($currentRound) {
+                $isCollecting = $currentRound->status === 'collecting';
+                $isUnanswered = $pa->input_text === null || trim((string) $pa->input_text) === '' || $pa->input_text === 'Timed Out';
+                return [
                     'playerId' => $pa->player_id,
                     'playerName' => $pa->player->name,
                     'playerColor' => $pa->player->color,
-                    'answerText' => $pa->input_text ?: 'No Answer',
-                    'doubled' => (bool) $pa->was_doubled,
-                    'points' => (int) $pa->points_awarded,
-                ])->values()->toArray() ?? [],
+                    'answerText' => $isCollecting ? null : ($isUnanswered ? null : $pa->input_text),
+                    'hidden' => $isCollecting,
+                    'noAnswer' => $isUnanswered,
+                    'submitted' => true,
+                ];
+            })->values()->toArray(),
+            'offListAnswers' => $currentRound?->playerAnswers
+                ->filter(fn($pa) => $pa->answer_id === null && $currentRound->status !== 'collecting')
+                ->map(function($pa) {
+                    $isUnanswered = $pa->input_text === null || trim((string) $pa->input_text) === '' || $pa->input_text === 'Timed Out';
+                    return [
+                        'playerId' => $pa->player_id,
+                        'playerName' => $pa->player->name,
+                        'playerColor' => $pa->player->color,
+                        'answerText' => $isUnanswered ? null : $pa->input_text,
+                        'noAnswer' => $isUnanswered,
+                        'doubled' => (bool) $pa->was_doubled,
+                        'points' => (int) $pa->points_awarded,
+                    ];
+                })->values()->toArray() ?? [],
             'turnOrder' => [],
             'timerRunning' => (bool) $game->timer_running,
             'timerStartedAt' => $game->timer_started_at?->timestamp,
@@ -451,6 +464,16 @@
         const players = @json($game->players->keyBy('id'));
         const channel = new BroadcastChannel('friction-game-' + gameId);
 
+        function escapeHtml(value) {
+            if (value === null || value === undefined) return '';
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
         function getContrastColor(hexcolor) {
             if (!hexcolor) return 'white';
             if (hexcolor.length === 4) {
@@ -483,9 +506,14 @@
         }
 
         var currentSlideName = null;
+        var lastRevealFingerprint = null;
+        var lastAnimatedSlideKey = null;
 
         function showSlide(name) {
             if (currentSlideName === name) return;
+            if (name !== 'reveal') {
+                lastRevealFingerprint = null;
+            }
             hideAllSlides();
             if (slides[name]) {
                 slides[name].classList.remove('hidden');
@@ -691,31 +719,25 @@
                 var footerLabel = isBlind ? 'Blind Entry' : ((isTeam ? 'Team #' : 'Turn #') + (index + 1));
 
                 if (collected) {
-                    if (collected.hidden) {
-                        return '<div class="w-[20.5rem] min-h-[10.5rem] fx-card p-[1.25rem] flex flex-col justify-between gap-[0.8rem] border-safe/50 bg-safe/[0.06]">' +
+                    var isNoAnswer = Boolean(collected.noAnswer) || collected.answerText === 'Timed Out';
+                    if (isNoAnswer) {
+                        return '<div class="w-[20.5rem] min-h-[10.5rem] fx-card p-[1.25rem] flex flex-col justify-between gap-[0.8rem] border-friction/55 bg-[#2a1219]">' +
                             '<div class="flex items-center justify-between">' +
-                                '<span class="px-[0.65rem] py-[0.2rem] rounded-[0.35rem] text-[0.9rem] font-extrabold uppercase tracking-wide" style="background-color:' + player.color + ';color:' + contrastColor + '">' + player.name + '</span>' +
-                                '<span class="fx-tabular text-[0.8rem] font-bold text-safe">✓ LOCKED</span>' +
+                                '<span class="px-[0.65rem] py-[0.2rem] rounded-[0.35rem] text-[0.9rem] font-extrabold uppercase tracking-wide" style="background-color:' + player.color + ';color:' + contrastColor + '">' + escapeHtml(player.name) + '</span>' +
+                                '<span class="fx-tabular text-[0.8rem] font-bold text-friction">NO ANSWER</span>' +
                             '</div>' +
-                            '<div class="text-[1.45rem] font-extrabold text-safe tracking-wider uppercase">Hidden Until Reveal</div>' +
+                            '<div class="text-[1.45rem] font-extrabold text-friction/90 leading-tight">No Answer Provided</div>' +
                             '<div class="fx-tabular text-[0.75rem] text-slate-400">' + footerLabel + '</div>' +
                         '</div>';
                     }
 
-                    var isTimedOut = collected.answerText === 'Timed Out';
-                    var cardClasses = isTimedOut
-                        ? 'border-friction/55 bg-[#2a1219]'
-                        : 'border-white/20';
-                    var badgeHtml = isTimedOut
-                        ? '<span class="fx-tabular text-[0.8rem] font-bold text-friction">TIMED OUT</span>'
-                        : '<span class="fx-tabular text-[0.8rem] font-bold text-safe">LOCKED</span>';
-                    var textClass = isTimedOut ? 'text-friction/90' : 'text-white';
-                    return '<div class="w-[20.5rem] min-h-[10.5rem] fx-card p-[1.25rem] flex flex-col justify-between gap-[0.8rem] ' + cardClasses + '">' +
+                    var lockedLabel = isBlind ? 'Hidden Until Reveal' : 'Answer Locked';
+                    return '<div class="w-[20.5rem] min-h-[10.5rem] fx-card p-[1.25rem] flex flex-col justify-between gap-[0.8rem] border-safe/50 bg-safe/[0.06]">' +
                         '<div class="flex items-center justify-between">' +
-                            '<span class="px-[0.65rem] py-[0.2rem] rounded-[0.35rem] text-[0.9rem] font-extrabold uppercase tracking-wide" style="background-color:' + player.color + ';color:' + contrastColor + '">' + player.name + '</span>' +
-                            badgeHtml +
+                            '<span class="px-[0.65rem] py-[0.2rem] rounded-[0.35rem] text-[0.9rem] font-extrabold uppercase tracking-wide" style="background-color:' + player.color + ';color:' + contrastColor + '">' + escapeHtml(player.name) + '</span>' +
+                            '<span class="fx-tabular text-[0.8rem] font-bold text-safe">✓ LOCKED IN</span>' +
                         '</div>' +
-                        '<div class="text-[1.7rem] font-extrabold ' + textClass + ' leading-tight break-words">' + collected.answerText + '</div>' +
+                        '<div class="text-[1.45rem] font-extrabold text-safe tracking-wider uppercase">' + lockedLabel + '</div>' +
                         '<div class="fx-tabular text-[0.75rem] text-slate-400">' + footerLabel + '</div>' +
                     '</div>';
                 } else {
@@ -744,6 +766,16 @@
         };
 
         function renderRevealGrid(category, revealedAnswers, currentSlide, state) {
+            var slideKey = (state ? state.currentRound : '') + ':' + currentSlide;
+            var offListForKey = (state && Array.isArray(state.offListAnswers)) ? state.offListAnswers : [];
+            var revealFingerprint = slideKey + '|' + JSON.stringify(revealedAnswers) + '|' + JSON.stringify(offListForKey);
+            if (revealFingerprint === lastRevealFingerprint) {
+                return;
+            }
+            var shouldAnimateLatest = currentSlide > 0 && slideKey !== lastAnimatedSlideKey;
+            lastRevealFingerprint = revealFingerprint;
+            lastAnimatedSlideKey = slideKey;
+
             var revealedMap = {};
             revealedAnswers.forEach(function(ra) { revealedMap[ra.position] = ra; });
 
@@ -785,7 +817,9 @@
                             playersHtml = '<div class="min-h-[1.5rem]"></div>';
                         }
 
-                        var tileBorder = isLatest ? 'border-white/35 animate-card-reveal' : 'border-white/20';
+                        var tileBorder = isLatest
+                            ? (shouldAnimateLatest ? 'border-white/35 animate-card-reveal' : 'border-white/35')
+                            : 'border-white/20';
 
                         top10Html += '<div class="relative overflow-hidden rounded-[0.55rem] bg-surface border p-[1.05rem] min-h-[8.2rem] flex flex-col justify-between ' + tileBorder + '">' +
                             '<div class="flex items-center justify-between gap-[0.4rem]">' +
@@ -851,14 +885,19 @@
                                 playersHtml = '<div class="min-h-[1.4rem]"></div>';
                             }
 
-                            var fricTile = isLatest ? 'border-friction/85 animate-card-reveal' : 'border-friction/60';
+                            var fricTile = isLatest
+                                ? (shouldAnimateLatest ? 'border-friction/85 animate-card-reveal' : 'border-friction/85')
+                                : 'border-friction/60';
 
                             frictionHtml += '<div class="relative overflow-hidden rounded-[0.55rem] bg-[#2a1219] border p-[0.95rem] min-h-[6.2rem] flex flex-col justify-between ' + fricTile + '">' +
                                 '<div class="flex items-center justify-between gap-[0.4rem]">' +
                                     '<span class="fx-tabular text-[0.85rem] font-extrabold px-[0.45rem] py-[0.1rem] rounded-[0.3rem] bg-friction text-white">#' + i + '</span>' +
                                     '<span class="fx-tabular text-[0.9rem] font-extrabold text-friction">' + cardData.points + '</span>' +
                                 '</div>' +
-                                '<div class="text-[1.2rem] font-bold text-white leading-snug">' + cardData.text + '</div>' +
+                                '<div>' +
+                                    '<div class="text-[1.2rem] font-bold text-white leading-snug">' + cardData.text + '</div>' +
+                                    (cardData.stat ? '<div class="fx-tabular text-[0.78rem] text-rose-200/75 mt-[0.15rem]">' + cardData.stat + '</div>' : '') +
+                                '</div>' +
                                 playersHtml +
                                 playerAccentBar +
                             '</div>';
@@ -885,11 +924,15 @@
                     offListWrap.classList.remove('hidden');
                     offListEl.innerHTML = offList.map(function(item) {
                         var contrast = getContrastColor(item.playerColor);
+                        var isNoAnswer = Boolean(item.noAnswer) || !item.answerText || item.answerText === 'Timed Out';
+                        var answerHtml = isNoAnswer
+                            ? '<span class="text-[1.05rem] italic text-slate-400">No Answer Provided</span>'
+                            : '<span class="text-[1.05rem] font-semibold text-slate-200">&ldquo;' + escapeHtml(item.answerText) + '&rdquo;</span>';
                         return '<div class="fx-subcard px-[1rem] py-[0.55rem] flex items-center gap-[0.75rem] border-white/15">' +
                             '<span class="px-[0.55rem] py-[0.15rem] rounded-[0.3rem] text-[0.8rem] font-extrabold uppercase tracking-wide" style="background-color:' + item.playerColor + ';color:' + contrast + '">' +
-                                item.playerName + (item.doubled ? ' · ' + doubleMultiplier + '×' : '') +
+                                escapeHtml(item.playerName) + (item.doubled ? ' · ' + doubleMultiplier + '×' : '') +
                             '</span>' +
-                            '<span class="text-[1.05rem] font-semibold text-slate-200">&ldquo;' + item.answerText + '&rdquo;</span>' +
+                            answerHtml +
                             '<span class="fx-tabular text-[0.95rem] font-extrabold text-friction">' + item.points + '</span>' +
                         '</div>';
                     }).join('');
