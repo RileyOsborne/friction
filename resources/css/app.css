@@ -24,10 +24,10 @@
     --font-title: 'Saira Stencil One', ui-sans-serif, system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
-    --color-canvas: #131926;
-    --color-surface: #1d2638;
-    --color-surface-elev: #28344c;
-    --color-surface-hover: #33415e;
+    --color-canvas: #101520;
+    --color-surface: #1a2233;
+    --color-surface-elev: #253045;
+    --color-surface-hover: #2f3c56;
 
     --color-friction: #f43f50;
     --color-signal: #38bdf8;
