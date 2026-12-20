@@ -428,4 +428,65 @@ class GameModesTest extends TestCase
             ->assertSee('Back to Games Dashboard')
             ->assertDontSee('Host Sign In');
     }
+
+    public function test_topic_tag_filter_supports_exclude_and_only_selection_for_randomize(): void
+    {
+        $user = User::factory()->create();
+        $history = \App\Models\Topic::create(['user_id' => $user->id, 'name' => 'History']);
+        $christmas = \App\Models\Topic::create(['user_id' => $user->id, 'name' => 'Christmas']);
+        $science = \App\Models\Topic::create(['user_id' => $user->id, 'name' => 'Science']);
+        $movies = \App\Models\Topic::create(['user_id' => $user->id, 'name' => 'Movies']);
+
+        $makeCat = function (string $title, \App\Models\Topic $topic) use ($user): Category {
+            $cat = Category::factory()->create(['user_id' => $user->id, 'topic_id' => $topic->id, 'title' => $title]);
+            for ($i = 1; $i <= 10; $i++) {
+                Answer::create([
+                    'category_id' => $cat->id,
+                    'text' => "{$title} Item {$i}",
+                    'display_text' => "{$title} Item {$i}",
+                    'position' => $i,
+                    'points' => $i,
+                    'is_friction' => false,
+                ]);
+            }
+            return $cat;
+        };
+
+        $cHist = $makeCat('Ancient Wars', $history);
+        $cXmas = $makeCat('Christmas Songs', $christmas);
+        $cSci = $makeCat('Chemical Elements', $science);
+        $cMov = $makeCat('Top Films', $movies);
+
+        $game = Game::factory()->create([
+            'user_id' => $user->id,
+            'mode' => Game::MODE_BLIND,
+            'total_rounds' => 2,
+            'status' => 'draft',
+        ]);
+        Player::factory()->create(['game_id' => $game->id, 'name' => 'Alice', 'position' => 1]);
+
+        $this->actingAs($user);
+
+        // 1. Exclude History & Christmas -> Randomize All only picks from Science & Movies
+        $component = Volt::test('pages.games.show', ['game' => $game])
+            ->call('toggleTopicTag', $history->id)
+            ->call('toggleTopicTag', $christmas->id)
+            ->call('randomizeAllCategories');
+
+        $pickedIds = array_values($component->get('roundCategories'));
+        $this->assertCount(2, $pickedIds);
+        $this->assertNotContains($cHist->id, $pickedIds);
+        $this->assertNotContains($cXmas->id, $pickedIds);
+        $this->assertEqualsCanonicalizing([$cSci->id, $cMov->id], $pickedIds);
+
+        // 2. Clear All, then select ONLY Christmas & Science -> Randomize All only picks those two
+        $component
+            ->call('clearAllTopics')
+            ->call('toggleTopicTag', $christmas->id)
+            ->call('toggleTopicTag', $science->id)
+            ->call('randomizeAllCategories');
+
+        $onlyPicked = array_values($component->get('roundCategories'));
+        $this->assertEqualsCanonicalizing([$cXmas->id, $cSci->id], $onlyPicked);
+    }
 }

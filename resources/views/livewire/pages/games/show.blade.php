@@ -38,7 +38,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
 
     public bool $showAdvanced = false;
 
-    public ?string $topicFilter = null;
+    public array $excludedTopicIds = [];
     public string $searchQuery = '';
 
     public bool $showCategoryModal = false;
@@ -396,11 +396,24 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
 
         $totalCategories = (clone $baseQuery)->count();
 
-        $categories = (clone $baseQuery)
-            ->when($this->topicFilter, fn($q) => $q->where('topic_id', $this->topicFilter))
+        $topics = $user->topics()->orderBy('name')->get();
+        $categories = $this->applyTopicFilter(clone $baseQuery, $topics)
             ->when($this->searchQuery, fn($q) => $q->where('title', 'like', "%{$this->searchQuery}%"))
             ->orderBy('title')
             ->get();
+
+        // Ensure already-assigned categories remain selectable in their own slot even if their topic is hidden
+        $assignedIds = array_values(array_filter($this->roundCategories));
+        if (!empty($assignedIds)) {
+            $missingAssigned = $user->categories()
+                ->with('topic')
+                ->whereIn('id', $assignedIds)
+                ->whereNotIn('id', $categories->pluck('id')->all())
+                ->get();
+            if ($missingAssigned->isNotEmpty()) {
+                $categories = $categories->concat($missingAssigned)->sortBy('title')->values();
+            }
+        }
 
         $activePlayers = $this->game->players->filter(fn($p) => !$p->isRemoved())->sortBy('position')->values();
         $effectivePlayerCount = $activePlayers->count();
@@ -412,7 +425,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
         return [
             'categories' => $categories,
             'totalCategories' => $totalCategories,
-            'topics' => $user->topics()->orderBy('name')->get(),
+            'topics' => $topics,
             'effectivePlayerCount' => $effectivePlayerCount,
             'effectiveTotalRounds' => $effectiveTotalRounds,
             'activePlayers' => $activePlayers,
@@ -420,9 +433,48 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
         ];
     }
 
+    private function applyTopicFilter($query, $allTopics = null)
+    {
+        if (empty($this->excludedTopicIds)) {
+            return $query;
+        }
+
+        $allTopicIds = ($allTopics ?? auth()->user()->topics()->get(['id']))->pluck('id')->all();
+        $includedIds = array_values(array_diff($allTopicIds, $this->excludedTopicIds));
+
+        // If user clicked "None" and hasn't picked any topics yet, return empty set
+        if (!empty($allTopicIds) && empty($includedIds)) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->where(function ($q) {
+            $q->whereNull('topic_id')
+              ->orWhereNotIn('topic_id', $this->excludedTopicIds);
+        });
+    }
+
+    public function toggleTopicTag(string $topicId): void
+    {
+        if (in_array($topicId, $this->excludedTopicIds, true)) {
+            $this->excludedTopicIds = array_values(array_diff($this->excludedTopicIds, [$topicId]));
+        } else {
+            $this->excludedTopicIds[] = $topicId;
+        }
+    }
+
+    public function selectAllTopics(): void
+    {
+        $this->excludedTopicIds = [];
+    }
+
+    public function clearAllTopics(): void
+    {
+        $this->excludedTopicIds = auth()->user()->topics()->pluck('id')->all();
+    }
+
     public function clearFilters(): void
     {
-        $this->topicFilter = null;
+        $this->excludedTopicIds = [];
         $this->searchQuery = '';
     }
 
@@ -666,11 +718,11 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
         $usedCategoryIds = array_values($this->roundCategories);
         $currentSelection = $this->roundCategories[$roundNumber] ?? null;
 
-        $available = auth()->user()->categories()->with('topic')
+        $availableQuery = auth()->user()->categories()->with('topic')
             ->whereHas('answers', function ($q) {
                 $q->where('position', '<=', 10);
-            }, '>=', 10)
-            ->when($this->topicFilter, fn($q) => $q->where('topic_id', $this->topicFilter))
+            }, '>=', 10);
+        $available = $this->applyTopicFilter($availableQuery)
             ->when($this->searchQuery, fn($q) => $q->where('title', 'like', "%{$this->searchQuery}%"))
             ->whereNotIn('id', array_filter($usedCategoryIds, fn($id) => $id !== $currentSelection))
             ->inRandomOrder()
@@ -695,11 +747,11 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
         $this->showRandomizeModal = false;
         $effectiveTotalRounds = $this->getEffectiveTotalRounds();
 
-        $available = auth()->user()->categories()->with('topic')
+        $availableQuery = auth()->user()->categories()->with('topic')
             ->whereHas('answers', function ($q) {
                 $q->where('position', '<=', 10);
-            }, '>=', 10)
-            ->when($this->topicFilter, fn($q) => $q->where('topic_id', $this->topicFilter))
+            }, '>=', 10);
+        $available = $this->applyTopicFilter($availableQuery)
             ->when($this->searchQuery, fn($q) => $q->where('title', 'like', "%{$this->searchQuery}%"))
             ->inRandomOrder()
             ->limit($effectiveTotalRounds)
@@ -1180,30 +1232,129 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
             </div>
 
             <!-- Filters -->
-            <div class="grid sm:grid-cols-12 gap-2.5">
-                <div class="sm:col-span-7 relative">
-                    <input type="text"
-                           wire:model.live.debounce.200ms="searchQuery"
-                           placeholder="Filter categories..."
-                           class="fx-input pl-9">
-                    <svg class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                    </svg>
+            @php
+                $totalTopicsCount = $topics->count();
+                $excludedTopics = $topics->filter(fn ($t) => in_array($t->id, $excludedTopicIds, true))->values();
+                $includedTopics = $topics->reject(fn ($t) => in_array($t->id, $excludedTopicIds, true))->values();
+                $hasTopicFilter = $excludedTopics->isNotEmpty();
+
+                if (!$hasTopicFilter) {
+                    $topicTriggerLabel = 'All Topics (' . $totalTopicsCount . ')';
+                } elseif ($includedTopics->isEmpty()) {
+                    $topicTriggerLabel = 'No Topics Selected';
+                } elseif ($includedTopics->count() <= $excludedTopics->count()) {
+                    $topicTriggerLabel = $includedTopics->count() === 1
+                        ? 'Only ' . $includedTopics->first()->name
+                        : $includedTopics->count() . ' Topics Included';
+                } else {
+                    $topicTriggerLabel = 'All Except ' . $excludedTopics->count();
+                }
+            @endphp
+            <div class="space-y-2">
+                <div class="grid sm:grid-cols-12 gap-2.5">
+                    <div class="sm:col-span-7 relative">
+                        <input type="text"
+                               wire:model.live.debounce.200ms="searchQuery"
+                               placeholder="Filter categories..."
+                               class="fx-input pl-9">
+                        <svg class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                        </svg>
+                    </div>
+                    <div class="sm:col-span-5 relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false">
+                        <button type="button"
+                                @click="open = !open"
+                                class="fx-input flex items-center justify-between gap-2 text-left cursor-pointer {{ $hasTopicFilter ? 'border-signal/60 text-white' : 'text-slate-200' }}">
+                            <span class="truncate text-sm font-medium">{{ $topicTriggerLabel }}</span>
+                            <svg class="w-4 h-4 text-slate-400 shrink-0 transition-transform duration-150" :class="open ? 'rotate-180 text-signal' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                            </svg>
+                        </button>
+
+                        <!-- Multi-Select Topic Tag Popover -->
+                        <div x-show="open"
+                             x-cloak
+                             x-transition:enter="transition ease-out duration-120"
+                             x-transition:enter-start="opacity-0 -translate-y-1"
+                             x-transition:enter-end="opacity-100 translate-y-0"
+                             class="absolute right-0 mt-1.5 w-[21rem] max-w-[90vw] z-50 fx-card bg-surface border-white/20 shadow-2xl p-3.5 space-y-3">
+                            <div class="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+                                <div>
+                                    <span class="fx-kicker">Topic Tags</span>
+                                    <span class="block text-[11px] text-slate-400 mt-0.5">{{ $includedTopics->count() }} of {{ $totalTopicsCount }} active for lineup &amp; randomize</span>
+                                </div>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <button type="button"
+                                            wire:click="selectAllTopics"
+                                            class="px-2 py-1 rounded text-[10px] fx-tabular font-bold uppercase tracking-wider bg-canvas border border-white/15 text-slate-200 hover:border-signal hover:text-signal transition cursor-pointer">
+                                        All
+                                    </button>
+                                    <button type="button"
+                                            wire:click="clearAllTopics"
+                                            class="px-2 py-1 rounded text-[10px] fx-tabular font-bold uppercase tracking-wider bg-canvas border border-white/15 text-slate-400 hover:border-friction hover:text-friction transition cursor-pointer">
+                                        None
+                                    </button>
+                                </div>
+                            </div>
+
+                            @if($topics->isEmpty())
+                                <p class="text-xs text-slate-400 text-center py-2">No topic groups yet.</p>
+                            @else
+                                <div class="flex flex-wrap gap-1.5 max-h-56 overflow-y-auto pr-1 custom-scrollbar">
+                                    @foreach($topics as $topic)
+                                        @php $isIncluded = !in_array($topic->id, $excludedTopicIds, true); @endphp
+                                        <button type="button"
+                                                wire:key="topic-tag-{{ $topic->id }}"
+                                                wire:click="toggleTopicTag('{{ $topic->id }}')"
+                                                class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold border transition cursor-pointer {{ $isIncluded ? 'bg-signal/15 border-signal/55 text-white hover:bg-signal/25' : 'bg-canvas/70 border-white/10 text-slate-500 line-through hover:border-white/30 hover:text-slate-300' }}">
+                                            @if($isIncluded)
+                                                <svg class="w-3 h-3 text-signal shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/>
+                                                </svg>
+                                            @endif
+                                            <span>{{ $topic->name }}</span>
+                                        </button>
+                                    @endforeach
+                                </div>
+                            @endif
+                        </div>
+                    </div>
                 </div>
-                <div class="sm:col-span-5">
-                    @php
-                        $topicFilterOptions = array_merge(
-                            [['value' => '', 'label' => 'All Topic Groups']],
-                            $topics->map(fn($t) => ['value' => $t->id, 'label' => $t->name])->values()->all()
-                        );
-                    @endphp
-                    <x-fx-select
-                        :options="$topicFilterOptions"
-                        :value="$topicFilter"
-                        placeholder="All Topic Groups"
-                        on-select="$wire.set('topicFilter', value)"
-                    />
-                </div>
+
+                @if($hasTopicFilter)
+                    <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        @if($includedTopics->isEmpty())
+                            <span class="fx-tabular font-bold uppercase text-friction">No topics selected</span>
+                        @elseif($includedTopics->count() <= $excludedTopics->count())
+                            <span class="fx-tabular font-bold uppercase text-slate-400">Showing:</span>
+                            @foreach($includedTopics as $t)
+                                <button type="button"
+                                        wire:click="toggleTopicTag('{{ $t->id }}')"
+                                        title="Click to remove {{ $t->name }}"
+                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-signal/15 border border-signal/40 text-signal font-semibold hover:bg-signal/25 transition cursor-pointer">
+                                    <span>{{ $t->name }}</span>
+                                    <span class="opacity-70">&times;</span>
+                                </button>
+                            @endforeach
+                        @else
+                            <span class="fx-tabular font-bold uppercase text-slate-400">Excluding:</span>
+                            @foreach($excludedTopics as $t)
+                                <button type="button"
+                                        wire:click="toggleTopicTag('{{ $t->id }}')"
+                                        title="Click to re-include {{ $t->name }}"
+                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-friction/15 border border-friction/40 text-friction font-semibold hover:bg-friction/25 transition cursor-pointer">
+                                    <span>{{ $t->name }}</span>
+                                    <span class="opacity-70">&times;</span>
+                                </button>
+                            @endforeach
+                        @endif
+                        <button type="button"
+                                wire:click="selectAllTopics"
+                                class="ml-auto text-[11px] fx-tabular font-bold uppercase text-slate-400 hover:text-white transition cursor-pointer">
+                            Reset
+                        </button>
+                    </div>
+                @endif
             </div>
 
             <!-- Rounds List (fills exact available column height down to Lineup Progress on desktop) -->
