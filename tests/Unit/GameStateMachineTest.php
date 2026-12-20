@@ -257,10 +257,10 @@ class GameStateMachineTest extends TestCase
         $this->assertEquals(6, $pa->points_awarded);
         $this->assertEquals(6, $player->refresh()->total_score);
 
-        // Broadcast payload hides raw answerText on presentation during Collecting and omits match-status leak
+        // Broadcast payload keeps raw input_text for Classic collecting and omits match-status leak
         $state = $stateMachine->buildState();
-        $this->assertNull($state['collectedAnswers'][0]['answerText']);
-        $this->assertTrue($state['collectedAnswers'][0]['hidden']);
+        $this->assertEquals('US', $state['collectedAnswers'][0]['answerText']);
+        $this->assertFalse($state['collectedAnswers'][0]['hidden']);
         $this->assertArrayNotHasKey('isOnList', $state['collectedAnswers'][0]);
 
         // GM can also override back to Off List

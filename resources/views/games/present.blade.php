@@ -385,21 +385,21 @@
                             ])->values()->toArray(),
                     ])->values()->toArray()
                 : [],
-            'collectedAnswers' => $currentRound?->playerAnswers->map(function($pa) use ($currentRound) {
-                $isCollecting = $currentRound->status === 'collecting';
+            'collectedAnswers' => $currentRound?->playerAnswers->map(function($pa) use ($game, $currentRound) {
+                $isBlindCollecting = $game->isBlindMode() && $currentRound->status === 'collecting';
                 $isUnanswered = $pa->input_text === null || trim((string) $pa->input_text) === '' || $pa->input_text === 'Timed Out';
                 return [
                     'playerId' => $pa->player_id,
                     'playerName' => $pa->player->name,
                     'playerColor' => $pa->player->color,
-                    'answerText' => $isCollecting ? null : ($isUnanswered ? null : $pa->input_text),
-                    'hidden' => $isCollecting,
+                    'answerText' => $isBlindCollecting ? null : ($isUnanswered ? null : $pa->input_text),
+                    'hidden' => $isBlindCollecting,
                     'noAnswer' => $isUnanswered,
                     'submitted' => true,
                 ];
             })->values()->toArray(),
             'offListAnswers' => $currentRound?->playerAnswers
-                ->filter(fn($pa) => $pa->answer_id === null && $currentRound->status !== 'collecting')
+                ->filter(fn($pa) => $pa->answer_id === null && !($game->isBlindMode() && $currentRound->status === 'collecting'))
                 ->map(function($pa) {
                     $isUnanswered = $pa->input_text === null || trim((string) $pa->input_text) === '' || $pa->input_text === 'Timed Out';
                     return [
@@ -731,13 +731,23 @@
                         '</div>';
                     }
 
-                    var lockedLabel = isBlind ? 'Hidden Until Reveal' : 'Answer Locked';
-                    return '<div class="w-[20.5rem] min-h-[10.5rem] fx-card p-[1.25rem] flex flex-col justify-between gap-[0.8rem] border-safe/50 bg-safe/[0.06]">' +
+                    if (collected.hidden) {
+                        return '<div class="w-[20.5rem] min-h-[10.5rem] fx-card p-[1.25rem] flex flex-col justify-between gap-[0.8rem] border-safe/50 bg-safe/[0.06]">' +
+                            '<div class="flex items-center justify-between">' +
+                                '<span class="px-[0.65rem] py-[0.2rem] rounded-[0.35rem] text-[0.9rem] font-extrabold uppercase tracking-wide" style="background-color:' + player.color + ';color:' + contrastColor + '">' + escapeHtml(player.name) + '</span>' +
+                                '<span class="fx-tabular text-[0.8rem] font-bold text-safe">✓ LOCKED IN</span>' +
+                            '</div>' +
+                            '<div class="text-[1.45rem] font-extrabold text-safe tracking-wider uppercase">Hidden Until Reveal</div>' +
+                            '<div class="fx-tabular text-[0.75rem] text-slate-400">' + footerLabel + '</div>' +
+                        '</div>';
+                    }
+
+                    return '<div class="w-[20.5rem] min-h-[10.5rem] fx-card p-[1.25rem] flex flex-col justify-between gap-[0.8rem] border-white/20">' +
                         '<div class="flex items-center justify-between">' +
                             '<span class="px-[0.65rem] py-[0.2rem] rounded-[0.35rem] text-[0.9rem] font-extrabold uppercase tracking-wide" style="background-color:' + player.color + ';color:' + contrastColor + '">' + escapeHtml(player.name) + '</span>' +
-                            '<span class="fx-tabular text-[0.8rem] font-bold text-safe">✓ LOCKED IN</span>' +
+                            '<span class="fx-tabular text-[0.8rem] font-bold text-safe">LOCKED</span>' +
                         '</div>' +
-                        '<div class="text-[1.45rem] font-extrabold text-safe tracking-wider uppercase">' + lockedLabel + '</div>' +
+                        '<div class="text-[1.7rem] font-extrabold text-white leading-tight break-words">' + escapeHtml(collected.answerText) + '</div>' +
                         '<div class="fx-tabular text-[0.75rem] text-slate-400">' + footerLabel + '</div>' +
                     '</div>';
                 } else {

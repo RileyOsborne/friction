@@ -62,7 +62,7 @@ class GameStateDTO
         $hasFrictionAnswers = false;
         $maxAnswerPosition = 0;
 
-        $isCollecting = $round && $round->status === 'collecting';
+        $isBlindCollecting = $game->isBlindMode() && $round && $round->status === 'collecting';
 
         if ($round) {
             $categoryTitle = $round->category->title;
@@ -109,13 +109,13 @@ class GameStateDTO
                     'playerId' => $pa->player_id,
                     'playerName' => $pa->player->name,
                     'playerColor' => $pa->player->color,
-                    'answerText' => $isCollecting ? null : ($isUnanswered ? null : $pa->input_text),
-                    'hidden' => $isCollecting,
+                    'answerText' => $isBlindCollecting ? null : ($isUnanswered ? null : $pa->input_text),
+                    'hidden' => $isBlindCollecting,
                     'noAnswer' => $isUnanswered,
                     'doubled' => (bool) $pa->was_doubled,
                 ];
 
-                if ($pa->answer_id === null && !$isCollecting) {
+                if ($pa->answer_id === null && !$isBlindCollecting) {
                     $offListAnswers[] = [
                         'playerId' => $pa->player_id,
                         'playerName' => $pa->player->name,

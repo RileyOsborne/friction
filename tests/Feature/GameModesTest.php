@@ -571,7 +571,7 @@ class GameModesTest extends TestCase
         $this->assertSame(0, PlayerAnswer::where('round_id', $round->id)->where('player_id', $p2->id)->count());
     }
 
-    public function test_classic_collecting_hides_raw_answers_on_presentation_and_shows_no_answer_for_null(): void
+    public function test_classic_collecting_shows_raw_answers_on_presentation_and_marks_null_as_no_answer(): void
     {
         Event::fake();
 
@@ -608,19 +608,18 @@ class GameModesTest extends TestCase
         $sm->refresh();
         $this->assertTrue($sm->checkAndHandleTimeout());
 
-        // During Collecting, presentation DTO MUST hide raw answerText in Classic mode too
+        // During Collecting in Classic mode, presentation DTO shows Alice's raw answer and flags Bob as noAnswer
         $collectingDto = $sm->buildState();
         $aliceCollected = collect($collectingDto['collectedAnswers'])->firstWhere('playerId', $p1->id);
         $bobCollected = collect($collectingDto['collectedAnswers'])->firstWhere('playerId', $p2->id);
 
-        $this->assertNull($aliceCollected['answerText']);
-        $this->assertTrue($aliceCollected['hidden']);
+        $this->assertSame('typpo answeer', $aliceCollected['answerText']);
+        $this->assertFalse($aliceCollected['hidden']);
         $this->assertFalse($aliceCollected['noAnswer']);
 
         $this->assertNull($bobCollected['answerText']);
-        $this->assertTrue($bobCollected['hidden']);
+        $this->assertFalse($bobCollected['hidden']);
         $this->assertTrue($bobCollected['noAnswer']);
-        $this->assertSame([], $collectingDto['offListAnswers']);
 
         // During Reveal, Off-List answers expose Alice's raw text and Bob's null/noAnswer flag
         $sm->startRevealing();
