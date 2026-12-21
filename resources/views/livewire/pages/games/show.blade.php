@@ -787,7 +787,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
         $effectivePlayerCount = $activePlayers->count();
         $effectiveTotalRounds = $this->getEffectiveTotalRounds();
 
-        if ($this->game->player_count !== $effectivePlayerCount) {
+        if ($this->game->player_count !== $effectivePlayerCount || (!$this->game->isBlindMode() && $this->game->total_rounds !== $effectiveTotalRounds)) {
             $this->game->recalculateFromPlayers();
             $this->game->refresh();
         }
@@ -815,7 +815,14 @@ new #[Layout('components.layouts.app')] #[Title('Game Setup')] class extends Com
             $this->game->update(['join_code' => Game::generateJoinCode()]);
         }
 
-        $this->game->update(['current_round' => 1]);
+        $effectiveTotalRounds = max(
+            $this->getEffectiveTotalRounds(),
+            (int) ($this->game->rounds()->max('round_number') ?? 0)
+        );
+        $this->game->update([
+            'current_round' => 1,
+            'total_rounds' => $effectiveTotalRounds,
+        ]);
         $this->game->refresh();
         $this->getStateMachine()->startGame();
         $this->redirect(route('games.control', $this->game));

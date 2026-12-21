@@ -55,8 +55,13 @@ class GameStateMachine
             $round->update(['status' => RoundStatus::Intro->value, 'current_slide' => 0]);
         }
 
-        // Show rules on round 1
-        $this->game->update(['show_rules' => $this->game->current_round === 1]);
+        // Show rules on round 1 & ensure total_rounds reflects assigned rounds
+        $maxRound = (int) ($this->game->rounds->max('round_number') ?? 0);
+        $updates = ['show_rules' => $this->game->current_round === 1];
+        if ($maxRound > $this->game->total_rounds) {
+            $updates['total_rounds'] = $maxRound;
+        }
+        $this->game->update($updates);
 
         $this->broadcast();
     }
@@ -387,16 +392,28 @@ class GameStateMachine
             $this->transitionRound($round, RoundStatus::Complete);
         }
 
+        $this->game->load('rounds');
         $nextRoundNum = $this->game->current_round + 1;
+        $nextRound = $this->game->rounds->firstWhere('round_number', $nextRoundNum);
+        $maxRound = (int) ($this->game->rounds->max('round_number') ?? 0);
+        $effectiveTotal = max((int) $this->game->total_rounds, $maxRound);
 
-        if ($nextRoundNum > $this->game->total_rounds) {
+        if (!$nextRound && $nextRoundNum > $effectiveTotal) {
             $this->completeGame();
             return false;
         }
 
-        $this->game->update(['current_round' => $nextRoundNum, 'show_rules' => false]);
+        if ($nextRoundNum > $effectiveTotal) {
+            $this->completeGame();
+            return false;
+        }
 
-        $nextRound = $this->game->rounds->firstWhere('round_number', $nextRoundNum);
+        $updates = ['current_round' => $nextRoundNum, 'show_rules' => false];
+        if ($effectiveTotal > $this->game->total_rounds) {
+            $updates['total_rounds'] = $effectiveTotal;
+        }
+        $this->game->update($updates);
+
         if ($nextRound) {
             $nextRound->update(['status' => RoundStatus::Intro->value, 'current_slide' => 0]);
         }

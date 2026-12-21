@@ -374,8 +374,8 @@ class PlayerJoinController extends Controller
             'double_used' => false,
         ]);
 
-        // Update game player count
-        $game->update(['player_count' => $game->players()->count()]);
+        // Update game player count and total rounds
+        $game->recalculateFromPlayers();
 
         // Create session
         $sessionToken = $this->connectionService->createSession($player, $game, $request->userAgent());

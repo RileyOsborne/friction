@@ -57,6 +57,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Master Control')] class ex
     {
         $this->game->refresh();
         $this->game->load(['players', 'rounds']);
+        $this->syncTotalRoundsIfStale();
         $this->getStateMachine()->refresh();
         $this->loadCurrentState();
         $this->broadcastState();
@@ -66,7 +67,17 @@ new #[Layout('components.layouts.app')] #[Title('Game Master Control')] class ex
     {
         abort_unless($game->user_id === auth()->id(), 403);
         $this->game = $game->load(['players', 'rounds.category.answers']);
+        $this->syncTotalRoundsIfStale();
         $this->loadCurrentState();
+    }
+
+    protected function syncTotalRoundsIfStale(): void
+    {
+        $maxRound = (int) ($this->game->rounds->max('round_number') ?? 0);
+        if ($maxRound > $this->game->total_rounds) {
+            $this->game->update(['total_rounds' => $maxRound]);
+            $this->game->refresh();
+        }
     }
 
     public function loadCurrentState(): void

@@ -47,10 +47,13 @@ new class extends Component {
             ];
         }
 
+        $hasNextRound = $this->game->rounds()->where('round_number', '>', $this->game->current_round)->exists();
+
         return [
             'players' => $players,
             'answers' => $answers,
             'playerAnswerMap' => $playerAnswerMap,
+            'hasNextRound' => $hasNextRound,
         ];
     }
 }; ?>
@@ -94,7 +97,7 @@ new class extends Component {
                 &larr; Back to Reveal
             </button>
             <button wire:click="nextRound" class="fx-btn fx-btn-safe !px-5 !py-2.5">
-                @if($game->current_round >= $game->total_rounds)
+                @if(!$hasNextRound && $game->current_round >= $game->total_rounds)
                     Finish Game &rarr;
                 @else
                     Next Round &rarr;
