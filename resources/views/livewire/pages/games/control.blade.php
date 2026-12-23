@@ -150,6 +150,7 @@ new #[Layout('components.layouts.app')] #[Title('Game Master Control')] class ex
         $this->redirect(route('games.show', $this->game));
     }
 
+    #[On('open-restart-modal')]
     public function confirmRestartGame(): void
     {
         $this->showRestartModal = true;
@@ -309,8 +310,8 @@ new #[Layout('components.layouts.app')] #[Title('Game Master Control')] class ex
                 @endif
             </div>
 
-            <!-- Compact GM Answer Reference Matrix -->
-            @if($currentRound && in_array($currentRound->status, ['collecting', 'revealing', 'friction']))
+            <!-- Compact GM Answer Reference Matrix (also visible on Intro so GM can clarify answer format!) -->
+            @if($currentRound && in_array($currentRound->status, ['intro', 'collecting', 'revealing', 'friction']))
                 <section class="fx-card p-4">
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                         <span class="fx-kicker">GM Answer Key · {{ $currentRound->category->title }}</span>

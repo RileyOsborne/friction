@@ -224,12 +224,20 @@
             </div>
 
             <!-- Game Over Slide -->
-            <div id="slide-gameover" class="hidden w-full max-w-[104rem] mx-auto text-center animate-scale-in space-y-[2.4rem]">
+            <div id="slide-gameover" class="hidden w-full max-w-[108rem] mx-auto text-center animate-scale-in space-y-[1.8rem]">
                 <div>
-                    <p class="fx-kicker !text-[0.95rem] text-gold mb-[0.4rem]">Match Complete</p>
-                    <h1 class="fx-display text-[5rem] text-white leading-none">Final Standings</h1>
+                    <p class="fx-kicker !text-[0.95rem] text-gold mb-[0.35rem]">Match Complete</p>
+                    <h1 class="fx-display text-[4.5rem] text-white leading-none">Final Standings</h1>
                 </div>
-                <div id="final-scores-container" class="flex flex-wrap justify-center gap-[1.6rem] items-stretch"></div>
+                <div id="final-scores-container" class="flex flex-wrap justify-center gap-[1.4rem] items-stretch"></div>
+                <div id="final-awards-wrap" class="hidden space-y-[0.75rem]">
+                    <div class="flex items-center gap-[1rem] max-w-[96rem] mx-auto">
+                        <div class="h-px flex-1 bg-white/12"></div>
+                        <span class="fx-kicker !text-[0.82rem] text-gold">Match Awards</span>
+                        <div class="h-px flex-1 bg-white/12"></div>
+                    </div>
+                    <div id="final-awards-container" class="flex flex-wrap justify-center gap-[1rem] max-w-[104rem] mx-auto"></div>
+                </div>
             </div>
 
             <!-- Lobby Slide (fits 100% cleanly on 768p -> 1080p -> 2K -> 4K with zero clipping!) -->
@@ -445,6 +453,9 @@
                     'is_gm_controlled' => $p->isGmControlled(),
                     'member_count' => $game->isTeamMode() ? $p->activeTeamMembers()->count() : 0,
                 ])->values()->toArray(),
+            'gameStats' => $game->status === 'completed'
+                ? app(\App\Services\GameStatsService::class)->forGame($game)
+                : null,
             'config' => [
                 'topAnswersCount' => $game->top_answers_count,
                 'frictionPenalty' => $game->friction_penalty,
@@ -971,9 +982,12 @@
             }).join('');
         }
 
-        function renderFinalScores(playerList) {
+        function renderFinalScores(playerList, gameStats) {
             var container = document.getElementById('final-scores-container');
             var sorted = playerList.slice().sort(function(a, b) { return b.total_score - a.total_score; });
+            var hasAwards = gameStats && Array.isArray(gameStats.awards) && gameStats.awards.length > 0;
+            var cardPad = hasAwards ? 'p-[1.6rem] min-w-[14.5rem]' : 'p-[2.4rem] min-w-[18rem]';
+            var scoreSize = hasAwards ? 'text-[4.6rem]' : 'text-[6.5rem]';
 
             container.innerHTML = sorted.map(function(p, i) {
                 var contrast = getContrastColor(p.color);
@@ -981,13 +995,44 @@
                 var isFirst = i === 0;
                 var borderClass = isFirst ? 'border-gold bg-surface-elev' : 'border-white/10 bg-surface';
 
-                return '<div class="rounded-[0.625rem] border p-[2.4rem] flex flex-col items-center justify-center min-w-[18rem] ' + borderClass + '">' +
-                    '<div class="fx-tabular text-[1.1rem] font-extrabold uppercase tracking-[0.18em] mb-[1rem] ' + (isFirst ? 'text-gold' : 'text-slate-500') + '">' + place + '</div>' +
-                    '<div class="text-[1.75rem] font-extrabold uppercase tracking-wide px-[1.4rem] py-[0.45rem] rounded-[0.45rem] mb-[1.4rem]" style="background-color:' + p.color + ';color:' + contrast + '">' + p.name + '</div>' +
-                    '<div class="fx-tabular text-[6.5rem] font-extrabold text-white leading-none mb-[0.4rem]">' + p.total_score + '</div>' +
-                    '<div class="fx-kicker !text-[0.85rem]">Final Score</div>' +
+                return '<div class="rounded-[0.625rem] border ' + cardPad + ' flex flex-col items-center justify-center ' + borderClass + '">' +
+                    '<div class="fx-tabular text-[1rem] font-extrabold uppercase tracking-[0.18em] mb-[0.7rem] ' + (isFirst ? 'text-gold' : 'text-slate-500') + '">' + place + '</div>' +
+                    '<div class="text-[1.45rem] font-extrabold uppercase tracking-wide px-[1.1rem] py-[0.35rem] rounded-[0.4rem] mb-[0.9rem]" style="background-color:' + p.color + ';color:' + contrast + '">' + escapeHtml(p.name) + '</div>' +
+                    '<div class="fx-tabular ' + scoreSize + ' font-extrabold text-white leading-none mb-[0.3rem]">' + p.total_score + '</div>' +
+                    '<div class="fx-kicker !text-[0.8rem]">Final Score</div>' +
                 '</div>';
             }).join('');
+
+            var awardsWrap = document.getElementById('final-awards-wrap');
+            var awardsContainer = document.getElementById('final-awards-container');
+            if (awardsWrap && awardsContainer) {
+                if (hasAwards) {
+                    awardsWrap.classList.remove('hidden');
+                    awardsContainer.innerHTML = gameStats.awards.slice(0, 4).map(function(a) {
+                        var toneCard = a.tone === 'gold'
+                            ? 'bg-[#231d0f] border-gold/45'
+                            : (a.tone === 'friction'
+                                ? 'bg-[#2a1219] border-friction/50'
+                                : (a.tone === 'safe' ? 'bg-safe/[0.08] border-safe/35' : 'bg-signal/[0.08] border-signal/35'));
+                        var toneText = a.tone === 'gold'
+                            ? 'text-gold'
+                            : (a.tone === 'friction' ? 'text-friction' : (a.tone === 'safe' ? 'text-safe' : 'text-signal'));
+                        return '<div class="rounded-[0.55rem] border px-[1.2rem] py-[0.9rem] w-[23rem] text-left space-y-[0.35rem] ' + toneCard + '">' +
+                            '<div class="flex items-center justify-between gap-[0.5rem]">' +
+                                '<span class="fx-tabular text-[0.75rem] font-extrabold uppercase tracking-[0.12em] ' + toneText + '">' + escapeHtml(a.title) + '</span>' +
+                                '<span class="fx-tabular text-[0.85rem] font-extrabold ' + toneText + '">' + escapeHtml(a.stat) + '</span>' +
+                            '</div>' +
+                            '<div class="flex items-center gap-[0.5rem]">' +
+                                '<span class="w-[0.65rem] h-[0.65rem] rounded-full shrink-0" style="background-color:' + a.color + '"></span>' +
+                                '<span class="text-[1.25rem] font-extrabold text-white truncate">' + escapeHtml(a.winner) + '</span>' +
+                            '</div>' +
+                            '<p class="text-[0.88rem] text-slate-300 leading-snug">' + escapeHtml(a.detail) + '</p>' +
+                        '</div>';
+                    }).join('');
+                } else {
+                    awardsWrap.classList.add('hidden');
+                }
+            }
         }
 
         function renderLobbyPlayers(playerList, gameMode) {
@@ -1071,7 +1116,7 @@
             if (state.gameStatus === 'completed') {
                 if (phaseLabel) phaseLabel.textContent = 'Final Standings';
                 showSlide('gameover');
-                renderFinalScores(state.players || []);
+                renderFinalScores(state.players || [], state.gameStats || null);
                 scoreboardOverlay.classList.add('hidden');
                 return;
             }

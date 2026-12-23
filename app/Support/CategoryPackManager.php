@@ -162,6 +162,7 @@ class CategoryPackManager
                         'category_id' => $category->id,
                         'text' => $answerData['text'],
                         'stat' => $answerData['stat'] ?? null,
+                        'aliases' => $answerData['aliases'] ?? null,
                         'position' => $position,
                         'is_friction' => $isFriction,
                         'points' => $isFriction ? -5 : $position,

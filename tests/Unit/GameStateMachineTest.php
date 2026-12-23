@@ -239,12 +239,12 @@ class GameStateMachineTest extends TestCase
 
         $stateMachine = new GameStateMachine($game);
 
-        // Player enters an abbreviation that doesn't fuzzy-match, using their 2x double
-        $stateMachine->submitPlayerAnswer($player->id, 'US', useDouble: true);
+        // Player enters slang that doesn't auto-match, using their 2x double
+        $stateMachine->submitPlayerAnswer($player->id, 'Murica', useDouble: true);
 
         $pa = PlayerAnswer::where('player_id', $player->id)->first();
         $this->assertNull($pa->answer_id);
-        $this->assertEquals('US', $pa->input_text);
+        $this->assertEquals('Murica', $pa->input_text);
         $this->assertTrue((bool) $pa->was_doubled);
         $this->assertEquals(-6, $pa->points_awarded);
 
@@ -253,13 +253,13 @@ class GameStateMachineTest extends TestCase
 
         $pa->refresh();
         $this->assertEquals($answer3->id, $pa->answer_id);
-        $this->assertEquals('US', $pa->input_text);
+        $this->assertEquals('Murica', $pa->input_text);
         $this->assertEquals(6, $pa->points_awarded);
         $this->assertEquals(6, $player->refresh()->total_score);
 
         // Broadcast payload keeps raw input_text for Classic collecting and omits match-status leak
         $state = $stateMachine->buildState();
-        $this->assertEquals('US', $state['collectedAnswers'][0]['answerText']);
+        $this->assertEquals('Murica', $state['collectedAnswers'][0]['answerText']);
         $this->assertFalse($state['collectedAnswers'][0]['hidden']);
         $this->assertArrayNotHasKey('isOnList', $state['collectedAnswers'][0]);
 
@@ -268,7 +268,7 @@ class GameStateMachineTest extends TestCase
 
         $pa->refresh();
         $this->assertNull($pa->answer_id);
-        $this->assertEquals('US', $pa->input_text);
+        $this->assertEquals('Murica', $pa->input_text);
         $this->assertEquals(-6, $pa->points_awarded);
         $this->assertEquals(-6, $player->refresh()->total_score);
     }

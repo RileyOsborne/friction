@@ -675,36 +675,53 @@ class GameStateMachine
 
         $timedOutPlayer = $turnInfo['currentPlayer'];
 
-        // Team mode: lock unique vote leader, force 15s tiebreaker runoff on ties/0-votes,
-        // or fall back to null (No Answer Provided) only if no valid pitches exist
+        // Team mode: resolve atomically under a short lock so concurrent phone/GM polls
+        // can NEVER double-run timeout resolution or race on votes!
         if ($this->game->isTeamMode()) {
-            $expectedStart = $this->game->timer_started_at;
-            $outcome = $this->teamHuddle->resolveTimeoutOutcome($this, $round, $timedOutPlayer);
-
-            if ($outcome['action'] === 'lock' && !empty($outcome['text'])) {
-                $this->submitPlayerAnswer($timedOutPlayer->id, $outcome['text'], null);
-                $this->broadcast();
-                return true;
+            $lock = \Illuminate\Support\Facades\Cache::lock("game_timeout:{$this->game->id}:{$round->id}", 5);
+            if (!$lock->get()) {
+                return false;
             }
 
-            if ($outcome['action'] === 'runoff') {
-                $runoffSeconds = min($turnInfo['turnDuration'], TeamHuddleService::RUNOFF_SECONDS);
-                $newStart = now()->subSeconds(max(0, $turnInfo['turnDuration'] - $runoffSeconds));
+            try {
+                // Re-verify fresh DB timer state inside the lock
+                $this->refresh();
+                $round = $this->getCurrentRound();
+                if (!$round || $round->status !== RoundStatus::Collecting->value || !$this->game->timer_running || !$this->game->timer_started_at) {
+                    return false;
+                }
+                $freshTurn = $this->getCurrentTurnInfo();
+                if (($freshTurn['currentPlayer']?->id ?? null) !== $timedOutPlayer->id || $freshTurn['turnDuration'] <= 0) {
+                    return false;
+                }
+                $freshElapsed = now()->timestamp - $this->game->timer_started_at->timestamp;
+                if ($freshElapsed < $freshTurn['turnDuration']) {
+                    return false;
+                }
 
-                $updated = Game::where('id', $this->game->id)
-                    ->where('timer_started_at', $expectedStart)
-                    ->update([
+                $outcome = $this->teamHuddle->resolveTimeoutOutcome($this, $round, $timedOutPlayer);
+
+                if ($outcome['action'] === 'lock' && !empty($outcome['text'])) {
+                    $this->submitPlayerAnswer($timedOutPlayer->id, $outcome['text'], null);
+                    $this->broadcast();
+                    return true;
+                }
+
+                if ($outcome['action'] === 'runoff') {
+                    $runoffSeconds = min($freshTurn['turnDuration'], TeamHuddleService::RUNOFF_SECONDS);
+                    $newStart = now()->subSeconds(max(0, $freshTurn['turnDuration'] - $runoffSeconds));
+
+                    $this->game->update([
                         'timer_running' => true,
                         'timer_started_at' => $newStart,
                     ]);
 
-                if ($updated === 0) {
-                    return false;
+                    $this->refresh();
+                    $this->broadcast();
+                    return true;
                 }
-
-                $this->refresh();
-                $this->broadcast();
-                return true;
+            } finally {
+                $lock->release();
             }
         }
 

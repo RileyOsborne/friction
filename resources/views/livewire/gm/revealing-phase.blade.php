@@ -61,9 +61,13 @@ new class extends Component {
         $this->currentRound->load(['playerAnswers.player', 'playerAnswers.answer', 'category.answers']);
         $answers = $this->currentRound->category->answers->sortBy('position');
 
+        $matcher = new \App\Services\AnswerMatcher();
         $playerAnswerMap = [];
         foreach ($this->currentRound->playerAnswers as $pa) {
             $isUnanswered = $pa->input_text === null || trim((string) $pa->input_text) === '' || $pa->input_text === 'Timed Out';
+            $suggestions = (!$isUnanswered && $pa->answer_id === null)
+                ? $matcher->suggestTop((string) $pa->input_text, $answers, 2)
+                : [];
             $playerAnswerMap[$pa->player_id] = [
                 'answer' => $pa->answer,
                 'answer_id' => $pa->answer_id,
@@ -71,6 +75,7 @@ new class extends Component {
                 'is_unanswered' => $isUnanswered,
                 'points' => $pa->points_awarded,
                 'was_doubled' => (bool) $pa->was_doubled,
+                'suggestions' => $suggestions,
             ];
         }
 
@@ -211,6 +216,18 @@ new class extends Component {
                                     &ldquo;{{ $pa['raw_text'] }}&rdquo;
                                 @endif
                             </div>
+                            @if(!empty($pa['suggestions']))
+                                <div class="flex flex-wrap items-center gap-1">
+                                    <span class="fx-tabular text-[9px] font-bold uppercase text-gold">Possible:</span>
+                                    @foreach($pa['suggestions'] as $sug)
+                                        <button type="button"
+                                                wire:click="overrideAnswerMatch('{{ $pl->id }}', '{{ $sug['answer']->id }}')"
+                                                class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-gold/15 text-gold border border-gold/40 hover:bg-gold hover:text-canvas transition cursor-pointer truncate max-w-full">
+                                            #{{ $sug['answer']->position }} {{ \Illuminate\Support\Str::limit($sug['answer']->display_text, 22) }} ✓
+                                        </button>
+                                    @endforeach
+                                </div>
+                            @endif
                             <x-fx-select
                                 :options="$matchSelectOptions"
                                 :value="$pa['answer_id']"

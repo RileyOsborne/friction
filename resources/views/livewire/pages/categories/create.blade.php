@@ -13,6 +13,7 @@ new #[Layout('components.layouts.app')] #[Title('Create Category')] class extend
     public string $description = '';
     public array $answers = [];
     public array $answerStats = [];
+    public array $answerAliases = [];
     public string $bulkAnswers = '';
 
     public function mount(): void
@@ -21,6 +22,7 @@ new #[Layout('components.layouts.app')] #[Title('Create Category')] class extend
         for ($i = 1; $i <= 15; $i++) {
             $this->answers[$i] = '';
             $this->answerStats[$i] = '';
+            $this->answerAliases[$i] = '';
         }
     }
 
@@ -60,6 +62,10 @@ new #[Layout('components.layouts.app')] #[Title('Create Category')] class extend
         $tempStat = $this->answerStats[$position - 1];
         $this->answerStats[$position - 1] = $this->answerStats[$position];
         $this->answerStats[$position] = $tempStat;
+
+        $tempAlias = $this->answerAliases[$position - 1] ?? '';
+        $this->answerAliases[$position - 1] = $this->answerAliases[$position] ?? '';
+        $this->answerAliases[$position] = $tempAlias;
     }
 
     public function moveAnswerDown(int $position): void
@@ -73,6 +79,10 @@ new #[Layout('components.layouts.app')] #[Title('Create Category')] class extend
         $tempStat = $this->answerStats[$position + 1];
         $this->answerStats[$position + 1] = $this->answerStats[$position];
         $this->answerStats[$position] = $tempStat;
+
+        $tempAlias = $this->answerAliases[$position + 1] ?? '';
+        $this->answerAliases[$position + 1] = $this->answerAliases[$position] ?? '';
+        $this->answerAliases[$position] = $tempAlias;
     }
 
     public function save(): void
@@ -115,6 +125,7 @@ new #[Layout('components.layouts.app')] #[Title('Create Category')] class extend
                     'category_id' => $category->id,
                     'text' => trim($text),
                     'stat' => !empty(trim($this->answerStats[$position] ?? '')) ? trim($this->answerStats[$position]) : null,
+                    'aliases' => !empty(trim($this->answerAliases[$position] ?? '')) ? trim($this->answerAliases[$position]) : null,
                     'position' => $position,
                 ]);
             }
@@ -192,7 +203,8 @@ new #[Layout('components.layouts.app')] #[Title('Create Category')] class extend
                     <div class="flex items-center gap-2">
                         <span class="w-7 text-right fx-tabular text-xs font-bold text-slate-500">#{{ $i }}</span>
                         <input type="text" wire:model="answers.{{ $i }}" placeholder="Answer {{ $i }}" class="fx-input flex-1 !py-1.5 text-sm">
-                        <input type="text" wire:model="answerStats.{{ $i }}" placeholder="Stat" class="fx-input w-28 sm:w-36 !py-1.5 text-xs">
+                        <input type="text" wire:model="answerAliases.{{ $i }}" placeholder="Aliases (comma-separated)" class="fx-input hidden md:block w-44 lg:w-56 !py-1.5 text-xs">
+                        <input type="text" wire:model="answerStats.{{ $i }}" placeholder="Stat" class="fx-input w-24 sm:w-32 !py-1.5 text-xs">
                         <span class="fx-tabular text-xs font-bold text-safe w-9 text-right hidden sm:inline">+{{ $i }}</span>
                         <div class="flex items-center gap-0.5">
                             <button type="button" wire:click="moveAnswerUp({{ $i }})"
@@ -226,7 +238,8 @@ new #[Layout('components.layouts.app')] #[Title('Create Category')] class extend
                     <div class="flex items-center gap-2">
                         <span class="w-7 text-right fx-tabular text-xs font-bold text-friction">#{{ $i }}</span>
                         <input type="text" wire:model="answers.{{ $i }}" placeholder="Friction {{ $i - 10 }}" class="fx-input flex-1 !py-1.5 text-sm border-friction/25">
-                        <input type="text" wire:model="answerStats.{{ $i }}" placeholder="Stat" class="fx-input w-28 sm:w-36 !py-1.5 text-xs">
+                        <input type="text" wire:model="answerAliases.{{ $i }}" placeholder="Aliases (comma-separated)" class="fx-input hidden md:block w-44 lg:w-56 !py-1.5 text-xs">
+                        <input type="text" wire:model="answerStats.{{ $i }}" placeholder="Stat" class="fx-input w-24 sm:w-32 !py-1.5 text-xs">
                         <span class="fx-tabular text-xs font-bold text-friction w-9 text-right hidden sm:inline">-5</span>
                         <div class="flex items-center gap-0.5">
                             <button type="button" wire:click="moveAnswerUp({{ $i }})"

@@ -125,12 +125,16 @@ new class extends Component {
         $this->currentRound->load(['playerAnswers.player', 'playerAnswers.answer', 'category.answers']);
         $answers = $this->currentRound->category->answers->sortBy('position');
 
+        $matcher = new \App\Services\AnswerMatcher();
         $playerAnswerMap = [];
         foreach ($this->currentRound->playerAnswers as $pa) {
             $isUnanswered = $pa->input_text === null || trim((string) $pa->input_text) === '' || $pa->input_text === 'Timed Out';
             if (empty($this->playerAnswers[$pa->player_id]) && !$isUnanswered) {
                 $this->playerAnswers[$pa->player_id] = $pa->input_text ?? '';
             }
+            $suggestions = (!$isUnanswered && $pa->answer_id === null)
+                ? $matcher->suggestTop((string) $pa->input_text, $answers, 2)
+                : [];
             $playerAnswerMap[$pa->player_id] = [
                 'raw_text' => $isUnanswered ? '' : (string) $pa->input_text,
                 'is_unanswered' => $isUnanswered,
@@ -140,6 +144,7 @@ new class extends Component {
                 'is_friction' => (bool) ($pa->answer?->is_friction ?? false),
                 'points' => $pa->points_awarded,
                 'was_doubled' => (bool) $pa->was_doubled,
+                'suggestions' => $suggestions,
             ];
         }
 
@@ -280,6 +285,19 @@ new class extends Component {
 
                 <!-- Private GM Match Override (does not alter raw text shown on TV/phones) -->
                 @if($existingAnswer)
+                    @if(!empty($existingAnswer['suggestions']))
+                        <div class="mt-2 flex flex-wrap items-center gap-1.5">
+                            <span class="fx-tabular text-[9px] font-bold uppercase tracking-wider text-gold">Possible:</span>
+                            @foreach($existingAnswer['suggestions'] as $sug)
+                                <button type="button"
+                                        wire:click="overrideAnswerMatch('{{ $player->id }}', '{{ $sug['answer']->id }}')"
+                                        class="px-2 py-0.5 rounded text-[10px] font-bold bg-gold/15 text-gold border border-gold/40 hover:bg-gold hover:text-canvas transition cursor-pointer truncate max-w-full"
+                                        title="Click to match #{{ $sug['answer']->position }} {{ $sug['answer']->display_text }}">
+                                    #{{ $sug['answer']->position }} {{ \Illuminate\Support\Str::limit($sug['answer']->display_text, 24) }} ✓
+                                </button>
+                            @endforeach
+                        </div>
+                    @endif
                     <div class="mt-2 pt-2 border-t border-white/[0.08] flex items-center gap-2">
                         <span class="fx-kicker !text-[9px] shrink-0">Match</span>
                         @php

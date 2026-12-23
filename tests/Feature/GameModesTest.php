@@ -760,4 +760,88 @@ class GameModesTest extends TestCase
         $this->assertNull($teamBAnswer->input_text);
         $this->assertSame(-3, $teamBAnswer->points_awarded);
     }
+
+    public function test_two_phase_ranked_choice_irv_breaks_first_choice_ties_and_end_game_stats_render(): void
+    {
+        Event::fake();
+
+        $user = User::factory()->create();
+        $category = $this->createCategoryWithAnswers();
+
+        $game = Game::factory()->create([
+            'user_id' => $user->id,
+            'mode' => Game::MODE_TEAM,
+            'status' => 'playing',
+            'show_rules' => false,
+            'current_round' => 1,
+            'total_rounds' => 1,
+            'thinking_time' => 60,
+            'turn_time' => 30,
+            'join_code' => 'IRV001',
+        ]);
+
+        $teamA = Player::factory()->create(['game_id' => $game->id, 'name' => 'Alpha', 'position' => 1, 'color' => '#38BDF8']);
+        $alice = TeamMember::create(['game_id' => $game->id, 'player_id' => $teamA->id, 'name' => 'Alice', 'session_token' => 'irv-a', 'last_seen_at' => now()]);
+        $bob = TeamMember::create(['game_id' => $game->id, 'player_id' => $teamA->id, 'name' => 'Bob', 'session_token' => 'irv-b', 'last_seen_at' => now()]);
+        $carol = TeamMember::create(['game_id' => $game->id, 'player_id' => $teamA->id, 'name' => 'Carol', 'session_token' => 'irv-c', 'last_seen_at' => now()]);
+
+        $round = Round::factory()->create([
+            'game_id' => $game->id,
+            'category_id' => $category->id,
+            'round_number' => 1,
+            'status' => RoundStatus::Collecting->value,
+        ]);
+
+        $game->update(['timer_running' => true, 'timer_started_at' => now()]);
+        $sm = new GameStateMachine($game);
+        $huddle = new TeamHuddleService();
+
+        // Phase 1: Pitching (starts in 'pitching' before 50% time or Ready majority)
+        $huddle->pitchSuggestion($sm, $round, $alice, 'Japan', 'confident');
+        $huddle->pitchSuggestion($sm, $round, $bob, 'France', 'confident');
+        $huddle->pitchSuggestion($sm, $round, $carol, 'Italy', 'guess');
+
+        $phase1 = $huddle->getHuddleState($sm, $round, $teamA, $alice);
+        $this->assertSame('pitching', $phase1['phase']);
+
+        // Majority clicks Ready to Vote (2/3) -> switches immediately to Phase 2: 'voting'
+        $huddle->toggleReadyToVote($game, $round, $alice);
+        $huddle->toggleReadyToVote($game, $round, $bob);
+        $phase2 = $huddle->getHuddleState($sm, $round, $teamA, $alice);
+        $this->assertSame('voting', $phase2['phase']);
+
+        // 1-1-1 split on #1 choices, BUT both Alice and Carol rank 'France' as #2!
+        // IRV must automatically elect 'France' without triggering a runoff!
+        $byText = collect($phase2['suggestions'])->keyBy('text');
+        $huddle->voteSuggestion($sm, $round, $alice, $byText['Japan']['id']);   // #1 Japan
+        $huddle->voteSuggestion($sm, $round, $alice, $byText['France']['id']);  // #2 France
+        $huddle->voteSuggestion($sm, $round, $bob, $byText['France']['id']);    // #1 France
+        $huddle->voteSuggestion($sm, $round, $bob, $byText['Italy']['id']);     // #2 Italy
+        $huddle->voteSuggestion($sm, $round, $carol, $byText['Italy']['id']);   // #1 Italy
+        $huddle->voteSuggestion($sm, $round, $carol, $byText['France']['id']);  // #2 France
+
+        $game->update(['timer_running' => true, 'timer_started_at' => now()->subSeconds(65)]);
+        $sm->refresh();
+        $this->assertTrue($sm->checkAndHandleTimeout());
+
+        $ans = PlayerAnswer::where('round_id', $round->id)->where('player_id', $teamA->id)->first();
+        $this->assertNotNull($ans);
+        $this->assertSame('France', $ans->input_text);
+
+        // Complete game and verify GameStatsService + End Game & Back to Games button + Presentation awards
+        $sm->completeGame();
+        $stats = app(\App\Services\GameStatsService::class)->forGame($game->fresh());
+        $this->assertSame(1, $stats['totals']['answers']);
+        $this->assertCount(1, $stats['players']);
+
+        $this->actingAs($user);
+        Volt::test('gm.completed-game', ['game' => $game->fresh()])
+            ->assertSee('End Game & Back to Games')
+            ->assertSee('Play Again (Restart)')
+            ->assertSee('Player Breakdown');
+
+        $this->get('/present/' . $game->join_code)
+            ->assertOk()
+            ->assertSee('final-awards-container');
+    }
 }

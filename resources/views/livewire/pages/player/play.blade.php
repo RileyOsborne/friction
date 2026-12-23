@@ -549,6 +549,42 @@ new #[Layout('components.layouts.player')] class extends Component {
     }
 
     /**
+     * Team Mode: Toggle teammate's "Ready to Vote" signal during Phase 1 (Pitching).
+     */
+    public function toggleReadyToVote(): void
+    {
+        if (!$this->resolveIdentity() || !$this->game->isTeamMode() || !$this->teamMember || $this->isRemovedFromGame()) {
+            return;
+        }
+
+        $currentRound = $this->game->currentRoundModel();
+        if (!$currentRound || $currentRound->status !== 'collecting') {
+            return;
+        }
+
+        app(TeamHuddleService::class)->toggleReadyToVote($this->game, $currentRound, $this->teamMember);
+        $this->loadCurrentState();
+    }
+
+    /**
+     * Team Mode: Clear this teammate's ranked-choice ballot so they can re-rank cleanly.
+     */
+    public function clearMyBallot(): void
+    {
+        if (!$this->resolveIdentity() || !$this->game->isTeamMode() || !$this->teamMember || $this->isRemovedFromGame()) {
+            return;
+        }
+
+        $currentRound = $this->game->currentRoundModel();
+        if (!$currentRound || $currentRound->status !== 'collecting') {
+            return;
+        }
+
+        app(TeamHuddleService::class)->clearBallot($this->game, $currentRound, $this->teamMember);
+        $this->loadCurrentState();
+    }
+
+    /**
      * Team Mode: Lock in a suggestion that already hit majority before the team's turn started.
      */
     public function lockMajoritySuggestion(string $suggestionId): void
@@ -1410,94 +1446,126 @@ new #[Layout('components.layouts.player')] class extends Component {
                                 </div>
 
                             @elseif($isTeamMode && $huddleState)
-                                <!-- Private Team Huddle -->
-                                @php $runoffMode = $huddleState['runoffMode'] ?? null; @endphp
-                                <div class="flex-1 fx-card p-4 sm:p-5 flex flex-col gap-4 {{ $runoffMode ? 'border-gold/75' : ($isMyTurn ? 'border-signal/60' : '') }}">
-                                    <div class="flex items-center justify-between gap-2">
-                                        <div>
-                                            <span class="fx-kicker {{ $runoffMode ? '!text-gold' : 'text-signal' }}">
-                                                {{ $runoffMode === 'tie' ? 'Tiebreaker Runoff' : ($runoffMode === 'no_votes' ? 'Vote Required' : 'Private Team Huddle') }}
+                                <!-- Two-Phase Private Team Huddle (Phase 1: Pitch Ideas -> Phase 2: Ranked-Choice Vote) -->
+                                @php
+                                    $runoffMode = $huddleState['runoffMode'] ?? null;
+                                    $huddlePhase = $huddleState['phase'] ?? 'pitching';
+                                    $pitchSecsLeft = (int) ($huddleState['pitchSecondsLeft'] ?? 0);
+                                    $readyInfo = $huddleState['readyToVote'] ?? ['count' => 0, 'needed' => 1, 'mine' => false];
+                                    $hasAvailableSuggestions = collect($huddleState['suggestions'])->contains(fn ($s) => !$s['is_taken']);
+                                @endphp
+                                <div class="flex-1 fx-card p-4 sm:p-5 flex flex-col gap-3.5 {{ $runoffMode ? 'border-gold/75' : ($huddlePhase === 'voting' ? 'border-safe/65' : ($isMyTurn ? 'border-signal/60' : '')) }}">
+                                    <!-- Phase Stepper Header -->
+                                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                                        <div class="flex items-center gap-2">
+                                            <span class="fx-badge {{ $huddlePhase === 'pitching' ? 'bg-signal text-canvas' : 'bg-surface-elev text-slate-400 border border-white/10' }}">
+                                                1 · Pitch
                                             </span>
-                                            <p class="text-xs text-slate-400 mt-0.5">
-                                                @if($runoffMode === 'tie')
-                                                    It's a tie! Tap one of the tied answers below to break it (<strong class="text-gold">{{ $huddleState['majorityNeeded'] }}/{{ $huddleState['memberCount'] }}</strong> locks immediately).
-                                                @elseif($runoffMode === 'no_votes')
-                                                    No votes were cast — tap an answer below to vote!
-                                                @elseif($isMyTurn)
-                                                    Pitch ideas (starts at 0 votes) &amp; tap one to vote — <strong class="text-white">{{ $huddleState['majorityNeeded'] }}/{{ $huddleState['memberCount'] }}</strong> locks in!
-                                                @else
-                                                    Pre-pitch &amp; tap to vote while waiting — locks once your turn starts
-                                                @endif
-                                            </p>
+                                            <span class="text-slate-600 text-xs">&rarr;</span>
+                                            <span class="fx-badge {{ $huddlePhase === 'voting' ? ($runoffMode ? 'bg-gold text-canvas' : 'bg-safe text-canvas') : 'bg-surface-elev text-slate-400 border border-white/10' }}">
+                                                2 · {{ $runoffMode === 'tie' ? 'Tiebreaker' : 'Rank & Vote' }}
+                                            </span>
                                         </div>
                                         <span class="fx-badge bg-surface-elev text-slate-300 border border-white/10 shrink-0">
-                                            Need {{ $huddleState['majorityNeeded'] }}/{{ $huddleState['memberCount'] }}
+                                            @if($huddlePhase === 'voting')
+                                                {{ $huddleState['votersCastCount'] ?? 0 }}/{{ $huddleState['memberCount'] }} Voted
+                                            @else
+                                                Need {{ $huddleState['majorityNeeded'] }}/{{ $huddleState['memberCount'] }}
+                                            @endif
                                         </span>
                                     </div>
 
-                                    @if($runoffMode)
-                                        <div class="rounded-lg border border-gold/55 bg-gold/10 px-3.5 py-2.5 flex items-center justify-between gap-2">
-                                            <div class="text-xs sm:text-sm font-bold text-gold">
-                                                @if($runoffMode === 'tie')
-                                                    ⚡ Tiebreaker Vote — Pick the winning answer before the 15s clock expires!
-                                                @else
-                                                    ⚡ Vote Required — Tap a pitched answer below before the 15s clock expires!
-                                                @endif
+                                    <div>
+                                        <p class="text-xs text-slate-300 leading-relaxed">
+                                            @if($runoffMode === 'tie')
+                                                <strong class="text-gold">⚡ Tiebreaker!</strong> Tap answers in order (<strong class="text-gold">#1</strong>, <strong class="text-signal">#2</strong>...) to break the tie.
+                                            @elseif($runoffMode === 'no_votes')
+                                                <strong class="text-gold">⚡ Vote Required!</strong> Tap your top choices (<strong class="text-gold">#1</strong>, <strong class="text-signal">#2</strong>...) before the 15s clock expires!
+                                            @elseif($huddlePhase === 'voting')
+                                                Tap answers in order of preference (<strong class="text-gold">#1</strong>, <strong class="text-signal">#2</strong>, #3...). Majority <strong class="text-white">#1</strong> locks immediately; otherwise ranked-choice decides!
+                                            @elseif($isMyTurn)
+                                                Pitch ideas for your team! Voting opens automatically{{ $pitchSecsLeft > 0 ? " in ~{$pitchSecsLeft}s" : '' }} or once {{ $readyInfo['needed'] }}/{{ $huddleState['memberCount'] }} tap Ready.
+                                            @else
+                                                Pre-pitch ideas while waiting — ranked-choice voting unlocks on your team's turn.
+                                            @endif
+                                        </p>
+                                    </div>
+
+                                    <!-- Phase 1: Pitch Form + Answer Confidence -->
+                                    @if($huddlePhase === 'pitching')
+                                        <div class="space-y-2.5 pb-3.5 border-b border-white/10">
+                                            <div class="flex gap-2">
+                                                <input type="text"
+                                                       wire:model="pitchText"
+                                                       wire:keydown.enter="pitchAnswer"
+                                                       placeholder="Pitch an answer to your team..."
+                                                       autocomplete="off"
+                                                       autocorrect="off"
+                                                       class="fx-input flex-1 text-base font-bold">
+                                                <button type="button"
+                                                        wire:click="pitchAnswer"
+                                                        wire:loading.attr="disabled"
+                                                        wire:target="pitchAnswer"
+                                                        class="fx-btn fx-btn-primary !px-4 shrink-0">
+                                                    Pitch
+                                                </button>
                                             </div>
-                                        </div>
-                                    @endif
 
-                                    <!-- Pitch Form + Answer Confidence (hidden during a tiebreaker runoff so everyone votes on the tied contenders) -->
-                                    @if($runoffMode !== 'tie')
-                                    <div class="space-y-2.5 pb-3.5 border-b border-white/10">
-                                        <div class="flex gap-2">
-                                            <input type="text"
-                                                   wire:model="pitchText"
-                                                   wire:keydown.enter="pitchAnswer"
-                                                   placeholder="Pitch an answer to your team..."
-                                                   autocomplete="off"
-                                                   autocorrect="off"
-                                                   class="fx-input flex-1 text-base font-bold">
-                                            <button type="button"
-                                                    wire:click="pitchAnswer"
-                                                    wire:loading.attr="disabled"
-                                                    wire:target="pitchAnswer"
-                                                    class="fx-btn fx-btn-primary !px-4 shrink-0">
-                                                Pitch
-                                            </button>
-                                        </div>
-
-                                        <div class="flex items-center justify-between gap-2 flex-wrap">
-                                            <span class="fx-kicker !text-[10px]">Answer Confidence</span>
-                                            <div class="grid grid-cols-3 gap-1.5">
-                                                @foreach([
-                                                    'guess' => 'Guess',
-                                                    'confident' => 'Confident',
-                                                    'certain' => 'Certain',
-                                                ] as $confKey => $confLabel)
-                                                    <button type="button"
-                                                            wire:click="$set('pitchConfidence', '{{ $confKey }}')"
-                                                            class="px-2.5 py-1 rounded text-[11px] font-bold uppercase tracking-wider border transition cursor-pointer {{ $pitchConfidence === $confKey ? 'bg-signal text-canvas border-signal' : 'bg-canvas text-slate-300 border-white/15 hover:border-white/35' }}">
-                                                        {{ $confLabel }}
-                                                    </button>
-                                                @endforeach
+                                            <div class="flex items-center justify-between gap-2 flex-wrap">
+                                                <span class="fx-kicker !text-[10px]">Confidence</span>
+                                                <div class="grid grid-cols-3 gap-1.5">
+                                                    @foreach([
+                                                        'guess' => 'Guess',
+                                                        'confident' => 'Confident',
+                                                        'certain' => 'Certain',
+                                                    ] as $confKey => $confLabel)
+                                                        <button type="button"
+                                                                wire:click="$set('pitchConfidence', '{{ $confKey }}')"
+                                                                class="px-2.5 py-1 rounded text-[11px] font-bold uppercase tracking-wider border transition cursor-pointer {{ $pitchConfidence === $confKey ? 'bg-signal text-canvas border-signal' : 'bg-canvas text-slate-300 border-white/15 hover:border-white/35' }}">
+                                                            {{ $confLabel }}
+                                                        </button>
+                                                    @endforeach
+                                                </div>
                                             </div>
-                                        </div>
 
+                                            @if($isMyTurn && $hasAvailableSuggestions)
+                                                <button type="button"
+                                                        wire:click="toggleReadyToVote"
+                                                        class="w-full py-2 px-3 rounded-lg text-xs font-extrabold uppercase tracking-wider border transition cursor-pointer flex items-center justify-between {{ $readyInfo['mine'] ? 'bg-safe/15 border-safe text-safe' : 'bg-surface-elev border-white/20 text-white hover:border-safe/60' }}">
+                                                    <span>{{ $readyInfo['mine'] ? '✓ Ready to Vote (tap to undo)' : 'Done Pitching — Start Voting →' }}</span>
+                                                    <span class="fx-tabular">{{ $readyInfo['count'] }}/{{ $readyInfo['needed'] }}</span>
+                                                </button>
+                                            @endif
+
+                                            @if($huddleError)
+                                                <p class="text-xs font-semibold text-friction">{{ $huddleError }}</p>
+                                            @endif
+                                        </div>
+                                    @else
+                                        <!-- Phase 2: Ballot Controls -->
+                                        <div class="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+                                            <span class="fx-kicker {{ $runoffMode ? '!text-gold' : 'text-safe' }}">
+                                                Ranked-Choice Ballot · Tap #1, #2, #3...
+                                            </span>
+                                            @if(($huddleState['myRankedCount'] ?? 0) > 0)
+                                                <button type="button"
+                                                        wire:click="clearMyBallot"
+                                                        class="text-[11px] font-bold uppercase tracking-wider text-slate-400 hover:text-white cursor-pointer">
+                                                    Clear Ranks
+                                                </button>
+                                            @endif
+                                        </div>
                                         @if($huddleError)
                                             <p class="text-xs font-semibold text-friction">{{ $huddleError }}</p>
                                         @endif
-                                    </div>
-                                    @elseif($huddleError)
-                                        <p class="text-xs font-semibold text-friction">{{ $huddleError }}</p>
                                     @endif
 
-                                    <!-- Suggestions Voting List -->
+                                    <!-- Suggestions Board (Pitch List in Phase 1 / Interactive Ranked-Choice Ballot in Phase 2) -->
                                     <div class="space-y-2 flex-1">
                                         @if(empty($huddleState['suggestions']))
                                             <div class="py-6 px-4 rounded-lg border border-dashed border-white/15 bg-canvas/40 text-center">
-                                                <p class="text-sm font-semibold text-slate-300">No suggestions yet</p>
-                                                <p class="text-xs text-slate-400 mt-1">Pitch an answer above (starts at 0 votes) — everyone taps to vote.</p>
+                                                <p class="text-sm font-semibold text-slate-300">No pitches yet</p>
+                                                <p class="text-xs text-slate-400 mt-1">Pitch ideas above — once everyone's ready, you'll rank &amp; vote for the winner.</p>
                                             </div>
                                         @else
                                             @foreach($huddleState['suggestions'] as $s)
@@ -1507,40 +1575,63 @@ new #[Layout('components.layouts.player')] class extends Component {
                                                         'confident' => 'bg-signal/15 text-signal border-signal/35',
                                                         default => 'bg-surface-elev text-slate-300 border-white/15',
                                                     };
+                                                    $myRank = $s['my_rank'] ?? null;
+                                                    $canVoteNow = ($huddlePhase === 'voting' || $huddleState['memberCount'] <= 1) && !$s['is_taken'];
                                                 @endphp
                                                 <div wire:key="suggestion-{{ $s['id'] }}" class="space-y-1.5">
-                                                    <button type="button"
-                                                            wire:click="voteForSuggestion('{{ $s['id'] }}')"
-                                                            @if($s['is_taken']) disabled @endif
-                                                            class="w-full text-left rounded-lg px-3.5 py-3 border transition flex items-center justify-between gap-3 {{ $s['is_taken'] ? 'bg-[#2a1219]/60 border-friction/40 opacity-60 cursor-not-allowed' : ($s['voted_by_me'] ? 'bg-signal/15 border-signal cursor-pointer' : 'bg-canvas/70 border-white/15 hover:border-white/40 cursor-pointer') }}">
-                                                        <div class="min-w-0 space-y-1">
-                                                            <div class="flex items-center gap-2 flex-wrap">
+                                                    @if($canVoteNow)
+                                                        <button type="button"
+                                                                wire:click="voteForSuggestion('{{ $s['id'] }}')"
+                                                                class="w-full text-left rounded-lg px-3.5 py-3 border transition flex items-center justify-between gap-3 cursor-pointer {{ $myRank === 1 ? 'bg-gold/15 border-gold' : ($myRank !== null ? 'bg-signal/12 border-signal/70' : 'bg-canvas/75 border-white/15 hover:border-white/45') }}">
+                                                            <div class="flex items-center gap-3 min-w-0">
+                                                                @if($myRank !== null)
+                                                                    <span class="w-7 h-7 rounded-md fx-tabular text-xs font-extrabold flex items-center justify-center shrink-0 {{ $myRank === 1 ? 'bg-gold text-canvas' : ($myRank === 2 ? 'bg-signal text-canvas' : 'bg-surface-elev text-white border border-white/20') }}">
+                                                                        #{{ $myRank }}
+                                                                    </span>
+                                                                @else
+                                                                    <span class="w-7 h-7 rounded-md fx-tabular text-xs font-bold flex items-center justify-center shrink-0 border border-dashed border-white/25 text-slate-500">
+                                                                        +
+                                                                    </span>
+                                                                @endif
+                                                                <div class="min-w-0 space-y-0.5">
+                                                                    <div class="flex items-center gap-2 flex-wrap">
+                                                                        <span class="text-base font-extrabold text-white break-words">{{ $s['text'] }}</span>
+                                                                        <span class="fx-badge text-[10px] border {{ $confClass }}">{{ ucfirst($s['confidence']) }}</span>
+                                                                        @if($s['is_irv_leader'])
+                                                                            <span class="fx-badge bg-safe/15 text-safe border border-safe/40 text-[10px]">Leading</span>
+                                                                        @endif
+                                                                    </div>
+                                                                    <span class="block text-[11px] {{ $myRank === 1 ? 'text-gold font-semibold' : ($myRank !== null ? 'text-signal font-semibold' : 'text-slate-400') }}">
+                                                                        @if($myRank === 1)
+                                                                            ★ Your #1 choice (tap to unrank)
+                                                                        @elseif($myRank !== null)
+                                                                            Your #{{ $myRank }} backup choice (tap to unrank)
+                                                                        @else
+                                                                            Tap to rank as #{{ ($huddleState['myRankedCount'] ?? 0) + 1 }}
+                                                                        @endif
+                                                                    </span>
+                                                                </div>
+                                                            </div>
+                                                            <div class="shrink-0 text-right">
+                                                                <span class="fx-tabular text-sm font-extrabold {{ $s['has_majority'] ? 'text-safe' : 'text-white' }}">
+                                                                    {{ $s['votes'] }}/{{ $huddleState['majorityNeeded'] }}
+                                                                </span>
+                                                                <span class="block text-[10px] uppercase tracking-wider text-slate-400">#1 votes</span>
+                                                            </div>
+                                                        </button>
+                                                    @else
+                                                        <div class="w-full text-left rounded-lg px-3.5 py-2.5 border flex items-center justify-between gap-3 {{ $s['is_taken'] ? 'bg-[#2a1219]/60 border-friction/40 opacity-60' : 'bg-canvas/60 border-white/12' }}">
+                                                            <div class="flex items-center gap-2 flex-wrap min-w-0">
                                                                 <span class="text-base font-extrabold {{ $s['is_taken'] ? 'text-slate-400 line-through' : 'text-white' }} break-words">{{ $s['text'] }}</span>
                                                                 <span class="fx-badge text-[10px] border {{ $confClass }}">{{ ucfirst($s['confidence']) }}</span>
                                                                 @if($s['is_taken'])
                                                                     <span class="fx-badge bg-friction text-white text-[10px]">Taken</span>
                                                                 @endif
                                                             </div>
-                                                            @if($s['voted_by_me'] && !$s['is_taken'])
-                                                                <span class="block text-[11px] font-semibold text-signal">✓ Your current vote</span>
-                                                            @elseif(!$s['is_taken'])
-                                                                <span class="block text-[11px] text-slate-400">Tap to vote for this answer</span>
-                                                            @endif
-                                                        </div>
-                                                        <div class="shrink-0 text-right">
-                                                            <span class="fx-tabular text-sm font-extrabold {{ $s['has_majority'] ? 'text-safe' : 'text-white' }}">
-                                                                {{ $s['votes'] }}/{{ $huddleState['majorityNeeded'] }}
+                                                            <span class="fx-tabular text-[10px] font-bold uppercase text-slate-500 shrink-0">
+                                                                {{ $s['is_taken'] ? 'Unavailable' : 'Pitched' }}
                                                             </span>
-                                                            <span class="block text-[10px] uppercase tracking-wider text-slate-400">votes</span>
                                                         </div>
-                                                    </button>
-
-                                                    @if($isMyTurn && $s['has_majority'])
-                                                        <button type="button"
-                                                                wire:click="lockMajoritySuggestion('{{ $s['id'] }}')"
-                                                                class="fx-btn fx-btn-safe w-full !py-2.5 !text-xs">
-                                                            ✓ Lock In Winning Answer: "{{ $s['text'] }}"
-                                                        </button>
                                                     @endif
                                                 </div>
                                             @endforeach

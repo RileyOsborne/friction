@@ -14,6 +14,11 @@ class TeamSuggestionVote extends Model
         'round_id',
         'team_suggestion_id',
         'team_member_id',
+        'rank',
+    ];
+
+    protected $casts = [
+        'rank' => 'integer',
     ];
 
     public function round(): BelongsTo

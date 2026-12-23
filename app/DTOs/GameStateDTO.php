@@ -45,7 +45,8 @@ class GameStateDTO
         public bool $allow_duplicates = false,
         public array $round_double_player_ids = [],
         public array $off_list_answers = [],
-        public bool $show_join_overlay = false
+        public bool $show_join_overlay = false,
+        public ?array $game_stats = null
     ) {}
 
     public static function fromModel(Game $game, ?Round $round, array $turnInfo): self
@@ -145,6 +146,9 @@ class GameStateDTO
             : [];
 
         $isLobby = in_array($game->status, ['draft', 'ready'], true) || (bool) $game->show_join_overlay;
+        $gameStats = $game->status === 'completed'
+            ? app(\App\Services\GameStatsService::class)->forGame($game)
+            : null;
 
         return new self(
             game_id: $game->id,
@@ -204,7 +208,8 @@ class GameStateDTO
             allow_duplicates: $game->allowsDuplicates(),
             round_double_player_ids: $roundDoublePlayerIds,
             off_list_answers: $offListAnswers,
-            show_join_overlay: (bool) $game->show_join_overlay
+            show_join_overlay: (bool) $game->show_join_overlay,
+            game_stats: $gameStats
         );
     }
 
@@ -216,6 +221,7 @@ class GameStateDTO
             'allowDuplicates' => $this->allow_duplicates,
             'roundDoublePlayerIds' => $this->round_double_player_ids,
             'offListAnswers' => $this->off_list_answers,
+            'gameStats' => $this->game_stats,
             'showRules' => $this->show_rules,
             'showJoinOverlay' => $this->show_join_overlay,
             'currentRound' => $this->current_round,

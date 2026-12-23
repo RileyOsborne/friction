@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $category_id
  * @property string $text
  * @property string|null $stat
+ * @property string|null $aliases
  * @property int $position
  * @property int $points
  * @property bool $is_friction
@@ -26,6 +27,7 @@ class Answer extends Model
         'category_id',
         'text',
         'stat',
+        'aliases',
         'position',
         'points',
         'is_friction',
@@ -51,5 +53,22 @@ class Answer extends Model
     public function getDisplayTextAttribute(): string
     {
         return $this->text;
+    }
+
+    /**
+     * Parse comma- or pipe-separated aliases into clean strings.
+     *
+     * @return array<int, string>
+     */
+    public function aliasList(): array
+    {
+        if (empty($this->aliases)) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            array_map('trim', preg_split('/[,|;]+/', $this->aliases) ?: []),
+            fn (string $v) => $v !== ''
+        ));
     }
 }
